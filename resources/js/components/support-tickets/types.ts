@@ -1,4 +1,4 @@
-export const SUPPORT_TICKETS_ENDPOINT = '/support-tickets';
+export const SUPPORT_TICKETS_ENDPOINT = '/api/support-tickets';
 export const SUPPORT_TICKETS_QUERY_KEY = ['support-tickets'] as const;
 
 export const TICKET_CATEGORIES = [
