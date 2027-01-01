@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Http\Requests\Concerns\HasTransactionAmountRules;
 use App\Models\PurchaseOrder;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Validation\Validator;
 
 abstract class AbstractPurchaseOrderRequest extends AuthorizedFormRequest
@@ -92,6 +93,7 @@ abstract class AbstractPurchaseOrderRequest extends AuthorizedFormRequest
             'items.*.unit_price' => [$this->itemRequiredRule(), 'numeric', 'min:0'],
             'items.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items.*.tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.tax_rule_id' => ['nullable', StrictPositiveInt::rule(), 'exists:tax_rules,id'],
             'items.*.notes' => ['nullable', 'string'],
         ];
     }
