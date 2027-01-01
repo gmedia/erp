@@ -6,6 +6,7 @@ use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\ApiKey;
 use App\Models\ApiKeyUsageLog;
+use App\Support\ApiKeys\ApiKeyScopes;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,10 +72,16 @@ class AuthenticateScopedApiKey
             $rejection = $this->reject(403, 'api_key.insufficient_scope');
         }
 
-        // Defense-in-depth: scope `*:read` tidak pernah boleh melayani method tulis.
-        if ($rejection === null && $requiredScope !== null && str_ends_with($requiredScope, ':read')
-            && ! in_array($request->method(), ['GET', 'HEAD'], true)) {
-            $rejection = $this->reject(405, 'api_key.method_not_allowed', ['Allow' => 'GET, HEAD']);
+        // Defense-in-depth: scope `*:read` membatasi method HTTP secara ketat
+        // (`POST` untuk JSON-RPC MCP, `GET`/`HEAD` untuk resource REST).
+        if ($rejection === null && $requiredScope !== null && str_ends_with($requiredScope, ':read')) {
+            $allowedMethods = $requiredScope === ApiKeyScopes::MCP_READ ? ['POST'] : ['GET', 'HEAD'];
+
+            if (! in_array($request->method(), $allowedMethods, true)) {
+                $rejection = $this->reject(405, 'api_key.method_not_allowed', [
+                    'Allow' => implode(', ', $allowedMethods),
+                ]);
+            }
         }
 
         if ($rejection === null) {

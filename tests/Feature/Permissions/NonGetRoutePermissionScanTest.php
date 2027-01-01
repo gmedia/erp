@@ -76,6 +76,9 @@ function nonGetPermissionExemptions(): array
         'POST api/biometric/attendance' => 'Ingest mesin absensi biometrik (ADMS/ZKTeco-class push); bukan user. '
             . 'Diautentikasi token perangkat (middleware biometric.device, hash SHA-256, hash_equals) yang terikat '
             . 'perusahaan perangkat, dan dibatasi limiter biometric-ingest. Tidak ada sesi user maupun izin modul.',
+        'POST api/mcp' => 'Endpoint MCP HTTP JSON-RPC 2.0 read-only opsional (opt-in MCP_ENABLED); '
+            . 'diautentikasi scoped API key (middleware api.key:mcp:read, SHA-256, hash_equals, CIDR, limiter per-key) '
+            . 'dan memverifikasi izin RBAC serta cakupan perusahaan/cabang pemilik kunci per pemanggilan tool.',
     ];
 }
 

@@ -1,3 +1,18 @@
 {
-    "company.cannot_delete_has_budgets": "Perusahaan ini masih memiliki anggaran dan tidak dapat dihapus."
+    "company.cannot_delete_has_budgets": "Perusahaan ini masih memiliki anggaran dan tidak dapat dihapus.",
+    "budgets.error.exceeded": "Transaksi ini melebihi anggaran aktif sebesar :exceeded (proyeksi total :projected vs anggaran :budget).",
+    "budgets.warning.exceeded_title": "Melebihi batas anggaran",
+    "budgets.warning.exceeded_detail": "Proyeksi belanja :projected melebihi anggaran aktif :budget sebesar :exceeded.",
+    "budgets.warning.exceeded_account_detail": "Proyeksi belanja akun :account sebesar :projected melebihi anggaran aktif :budget sebesar :exceeded.",
+    "budgets.warning.available_title": "Status anggaran aktif",
+    "budgets.warning.available_detail": "Sisa sebelum dokumen ini: :remaining dari :budget.",
+    "budgets.warning.budget_amount": "Anggaran",
+    "budgets.warning.actual_spent": "Realisasi",
+    "budgets.warning.open_commitments": "Komitmen terbuka",
+    "budgets.warning.candidate_amount": "Dokumen ini",
+    "budgets.warning.projected_total": "Proyeksi total",
+    "budgets.warning.remaining_amount": "Sisa sebelum dokumen",
+    "budgets.warning.exceeded_amount": "Kelebihan anggaran",
+    "budgets.warning.mode_warn": "Hanya peringatan",
+    "budgets.warning.mode_block": "Menolak pengajuan dan persetujuan"
 }

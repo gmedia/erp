@@ -3626,6 +3626,7 @@
             "scope_subscriptions_read": "Langganan (baca)",
             "scope_manufacturing_read": "Manufaktur (baca)",
             "scope_projects_read": "Proyek (baca)",
+            "scope_mcp_read": "Server MCP (hanya baca)",
             "allowed_fields_for": "Field yang diizinkan: {resource}",
             "resource_products": "Produk",
             "resource_sales_orders": "Pesanan penjualan",
