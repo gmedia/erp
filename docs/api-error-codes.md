@@ -1049,3 +1049,15 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 | `sales_backorder.delivery_exceeds_available` | 422 | `POST /api/delivery-orders/{delivery_order}/dispatch`, `POST /api/warehouse-pick-waves` (baris pesanan yang stoknya kurang) | Only :available of :product can be sent for now. Reduce the quantity or wait for more stock. |
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
+
+## Insiden data pribadi (#2282)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `personal_data_incident.close_request_required` | 422 | `POST /api/personal-data-incidents/{personalDataIncident}/approve-close` | Closure notes must be submitted before closure can be approved. |
+| `personal_data_incident.invalid_status` | 422 | `PUT /api/personal-data-incidents/{personalDataIncident}`, `DELETE /api/personal-data-incidents/{personalDataIncident}`, `POST .../assess`, `POST .../notify`, `POST .../request-close`, `POST .../approve-close` | This action is not allowed while the incident is ":status". |
+| `personal_data_incident.second_person_required` | 422 | `POST /api/personal-data-incidents/{personalDataIncident}/approve-close` | Closure must be approved by someone other than the person who initiated closure. |
+
+Insiden milik perusahaan atau cabang lain dijawab 404. Kesalahan isian lain (minimal satu waktu pemberitahuan wajib diisi, waktu pemberitahuan sebelum waktu deteksi) dijawab 422 biasa dengan `errors` per kolom, bukan `error_code`.
+
+Kunci pesan ada di `lang/{en,id}/personal_data_incidents.json` (`personal_data_incident.error.*`).
