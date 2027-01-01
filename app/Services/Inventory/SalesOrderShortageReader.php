@@ -103,9 +103,9 @@ class SalesOrderShortageReader
      * yang baru saja dilepasnya.
      *
      * @param  list<array{0: int, 1: int}>|null  $pairs  [product_id, warehouse_id]; null = semua
-     * @return Collection<int, array{sales_order_id: int, product_id: int, warehouse_id: int, shortage: string}>
+     * @return Collection<int, array{sales_order_id: int, product_id: int, warehouse_id: int, company_id: int|null, shortage: string}>
      */
-    public function openLines(?array $pairs = null): Collection
+    public function openLines(?array $pairs = null, ?int $companyId = null): Collection
     {
         if ($pairs === []) {
             return new Collection;
@@ -129,6 +129,8 @@ class SalesOrderShortageReader
             ->where('soi.item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE)
             ->where('p.type', '!=', 'service')
             ->whereRaw('COALESCE(so.company_id, ?) = COALESCE(w.company_id, b.company_id, ?)', [$defaultCompanyId, $defaultCompanyId])
+            ->when($companyId !== null, fn (QueryBuilder $query) => $query
+                ->whereRaw('COALESCE(so.company_id, ?) = ?', [$defaultCompanyId, $companyId]))
             ->when($pairs !== null, function (QueryBuilder $query) use ($pairs): void {
                 $this->scopeCandidatePairs($query, $pairs ?? []);
             })
@@ -144,12 +146,13 @@ class SalesOrderShortageReader
             ->orderBy('so.confirmed_at')
             ->orderBy('so.id')
             ->orderBy('soi.id')
-            ->selectRaw("so.id AS sales_order_id, soi.product_id, {$warehouse} AS warehouse_id, {$shortage} AS shortage")
+            ->selectRaw("so.id AS sales_order_id, soi.product_id, {$warehouse} AS warehouse_id, COALESCE(so.company_id, w.company_id, b.company_id, ?) AS company_id, {$shortage} AS shortage", [$defaultCompanyId])
             ->get()
             ->map(fn (object $row): array => [
                 'sales_order_id' => (int) $row->sales_order_id,
                 'product_id' => (int) $row->product_id,
                 'warehouse_id' => (int) $row->warehouse_id,
+                'company_id' => $row->company_id !== null ? (int) $row->company_id : null,
                 'shortage' => bcadd((string) $row->shortage, '0', self::SCALE),
             ]);
     }
@@ -183,13 +186,29 @@ class SalesOrderShortageReader
      */
     public function waitingPairs(?array $pairs = null): array
     {
+        return array_map(
+            static fn (array $target): array => [$target['product_id'], $target['warehouse_id']],
+            $this->waitingTargets($pairs),
+        );
+    }
+
+    /**
+     * @param  list<array{0: int, 1: int}>|null  $pairs
+     * @return list<array{product_id: int, warehouse_id: int, company_id: int|null}>
+     */
+    public function waitingTargets(?array $pairs = null): array
+    {
         if (! $this->hasOpenCandidates($pairs)) {
             return [];
         }
 
         return $this->openLines($pairs)
-            ->map(fn (array $line): array => [$line['product_id'], $line['warehouse_id']])
-            ->unique(fn (array $pair): string => $pair[0] . ':' . $pair[1])
+            ->map(fn (array $line): array => [
+                'product_id' => $line['product_id'],
+                'warehouse_id' => $line['warehouse_id'],
+                'company_id' => $line['company_id'],
+            ])
+            ->unique(fn (array $target): string => $target['product_id'] . ':' . $target['warehouse_id'] . ':' . ($target['company_id'] ?? 'none'))
             ->values()
             ->all();
     }

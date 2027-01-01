@@ -70,7 +70,7 @@ class ConfirmSalesOrderAction
                 ]);
             }
 
-            $order->loadMissing('items.product');
+            $order->loadMissing('items.product', 'branch');
 
             if ($order->items->isEmpty()) {
                 throw ValidationException::withMessages([
@@ -99,7 +99,13 @@ class ConfirmSalesOrderAction
 
             $this->syncItemTaxLines($order);
 
-            $this->reservations->reserveForOrder($order, $confirmedBy, SalesBackorderSettings::enabled());
+            $companyId = $order->company_id ?? $order->branch->company_id;
+
+            $this->reservations->reserveForOrder(
+                $order,
+                $confirmedBy,
+                SalesBackorderSettings::enabled($companyId !== null ? (int) $companyId : null),
+            );
 
             $order->forceFill([
                 'status' => SalesOrder::STATUS_CONFIRMED,

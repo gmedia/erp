@@ -38,6 +38,24 @@ function createSupplierBillItemColumns(
             header: translate('column.account', 'Account'),
             render: (item) => item.account_name || '-',
         },
+        {
+            key: 'tax_rule',
+            header: translate('supplier_bills.tax_rule', 'Tax Rule'),
+            render: (item) =>
+                item.tax_rule ? (
+                    <div>
+                        <div>{item.tax_rule.code}</div>
+                        {item.dpp_amount && (
+                            <div className="text-xs text-muted-foreground">
+                                {translate('supplier_bills.dpp_amount', 'DPP')}:{' '}
+                                {formatAmount(item.dpp_amount)}
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    '-'
+                ),
+        },
         ...createPricingColumns<SupplierBillItem>(formatAmount, translate),
     ];
 }

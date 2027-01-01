@@ -1,4 +1,5 @@
 import { BaseEntity, DocumentParty, SimpleEntity } from './entity';
+import { type PurchaseTaxRuleSummary } from './tax';
 
 export type PurchaseOrderStatus =
     | 'draft'
@@ -20,6 +21,11 @@ export interface PurchaseOrderItem {
     unit_price: string;
     discount_percent: string;
     tax_percent: string;
+    tax_rule_id?: number | null;
+    tax_rule?: PurchaseTaxRuleSummary | null;
+    dpp_multiplier_snapshot?: string | null;
+    dpp_amount?: string | null;
+    tax_amount?: string | null;
     line_total: string;
     notes?: string | null;
 }
@@ -66,6 +72,8 @@ export interface PurchaseOrderFormData {
         unit_price: number;
         discount_percent?: number;
         tax_percent?: number;
+        tax_rule_id?: string;
+        tax_rule_label?: string;
         notes?: string;
     }>;
 }

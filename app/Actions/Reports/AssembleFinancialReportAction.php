@@ -6,9 +6,12 @@ namespace App\Actions\Reports;
 
 use App\Actions\ReportConfigurations\GetReportConfigurationByTypeAction;
 use App\DTOs\Reports\FinancialReportFilters;
+use App\Models\ManagementPerformanceMeasure;
 use App\Models\ReportConfiguration;
 use App\Services\Accounting\Psak118IncomeStatementBuilder;
 use App\Services\FinancialReportService;
+use App\Services\Reports\Psak118MpmReconciler;
+use App\Support\Company\CompanyQueryScope;
 
 /**
  * Isi laporan keuangan yang dipakai bersama oleh halaman (JSON) dan PDF, supaya angka keduanya selalu sama.
@@ -20,6 +23,7 @@ final class AssembleFinancialReportAction
     public function __construct(
         private readonly FinancialReportService $reports,
         private readonly Psak118IncomeStatementBuilder $psak118,
+        private readonly Psak118MpmReconciler $mpmReconciler,
         private readonly GetReportConfigurationByTypeAction $configurations,
         private readonly EvaluateReportSectionsAction $evaluateSections,
     ) {}
@@ -60,10 +64,52 @@ final class AssembleFinancialReportAction
     /**
      * Bagian konfigurasi menghitung total format standar, jadi tidak dipakai di format PSAK 118.
      *
-     * @return array{report: array<string, mixed>, configuration: array<string, mixed>|null, computed_sections: array<int, array<string, mixed>>}
+     * @return array{
+     *     report: array<string, mixed>,
+     *     configuration: array<string, mixed>|null,
+     *     computed_sections: array<int, array<string, mixed>>,
+     *     management_performance_measures?: list<array<string, mixed>>
+     * }
      */
     public function incomeStatement(?FinancialReportFilters $filters, bool $isPsak118 = false): array
     {
+        if ($isPsak118) {
+            if ($filters === null) {
+                return [
+                    'report' => [],
+                    'configuration' => null,
+                    'computed_sections' => [],
+                    'management_performance_measures' => [],
+                ];
+            }
+
+            $detailed = $this->psak118->buildDetailed(
+                $filters->fiscalYearId,
+                $filters->comparisonYearId,
+                $filters->branchId,
+                $filters->departmentId,
+                $filters->withoutDepartment,
+                $filters->companyId,
+            );
+            $measuresQuery = ManagementPerformanceMeasure::query()->active()->ordered();
+            CompanyQueryScope::apply($measuresQuery, $filters->companyId);
+            $measures = $measuresQuery->get();
+
+            return [
+                'report' => $detailed['report'],
+                'configuration' => null,
+                'computed_sections' => [],
+                'management_performance_measures' => $measures->isEmpty()
+                    ? []
+                    : $this->mpmReconciler->reconcile(
+                        $measures,
+                        $detailed['decimal_totals'],
+                        $detailed['current_accounts'],
+                        $detailed['comparison_accounts'],
+                    ),
+            ];
+        }
+
         $arguments = $filters ? [
             $filters->fiscalYearId,
             $filters->comparisonYearId,
@@ -72,15 +118,6 @@ final class AssembleFinancialReportAction
             $filters->withoutDepartment,
             $filters->companyId,
         ] : null;
-
-        if ($isPsak118) {
-            return [
-                'report' => $arguments ? $this->psak118->build(...$arguments) : [],
-                'configuration' => null,
-                'computed_sections' => [],
-            ];
-        }
-
         $report = $arguments ? $this->reports->getIncomeStatement(...$arguments) : [];
 
         return $this->withSections(ReportConfiguration::TYPE_INCOME_STATEMENT, $report, $arguments ? $report['totals'] ?? [] : null);

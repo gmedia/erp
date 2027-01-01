@@ -39,6 +39,17 @@ export interface AccountRef {
     name: string;
 }
 
+export interface PurchaseTaxRuleSummary {
+    id: number;
+    code: string;
+    name: string;
+    rate_percent: string;
+    dpp_multiplier: string;
+    tax_type: string;
+    is_inclusive: boolean;
+    is_creditable: boolean;
+}
+
 export interface TaxRule extends BaseEntity {
     ulid: string;
     company_id: number | null;
@@ -253,6 +264,8 @@ export const CORETAX_EXPORT_TYPES = [
     'vat_output_xml',
     'vat_input_csv',
     'nota_retur_xml',
+    'vat_digunggung_xml',
+    'vat_digunggung_csv',
     'withholding_bupot_xml',
     'withholding_bupot_csv',
     'bupot_21_bulanan_xml',

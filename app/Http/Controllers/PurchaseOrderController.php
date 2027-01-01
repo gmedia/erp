@@ -27,6 +27,7 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequestItem;
 use App\Models\Supplier;
+use App\Models\TaxRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -162,7 +163,7 @@ class PurchaseOrderController extends Controller
 
     protected function resourceRelations(): array
     {
-        return ['supplier', 'warehouse', 'approver', 'creator', 'items.product', 'items.unit'];
+        return ['supplier', 'warehouse', 'approver', 'creator', 'items.product', 'items.unit', 'items.taxRule'];
     }
 
     protected function payloadReferences(): array
@@ -171,6 +172,7 @@ class PurchaseOrderController extends Controller
             'supplier_id' => Supplier::class,
             'items.*.product_id' => Product::class,
             'items.*.purchase_request_item_id' => PurchaseRequestItem::class,
+            'items.*.tax_rule_id' => TaxRule::class,
         ];
     }
 }

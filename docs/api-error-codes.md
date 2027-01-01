@@ -679,6 +679,8 @@ Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
 | `pivot_report.invalid_definition` | 422 | `POST /api/pivot-reports/run`, `POST /api/pivot-report-definitions`, `PUT /api/pivot-report-definitions/{pivot_report_definition}` | The pivot definition uses a dataset, dimension, metric, or filter that is not allowed. |
 | `pivot_report.date_range_exceeded` | 422 | `POST /api/pivot-reports/run` | The date range must be valid and no longer than 366 days. |
 | `pivot_report.too_many_cells` | 422 | `POST /api/pivot-reports/run` | The pivot result has too many cells. Reduce the row or column dimensions. |
+| `pivot_analytics.invalid_query` | 422 | `GET /api/analytics/pivot`, `GET /api/analytics/pivot/export` | The pivot analytics query uses a dataset, dimension, or metric that is not allowed. |
+| `pivot_analytics.date_range_exceeded` | 422 | `GET /api/analytics/pivot`, `GET /api/analytics/pivot/export` | The date range must be valid and no longer than 366 days. |
 
 Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
 
@@ -1049,6 +1051,33 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 | `sales_backorder.delivery_exceeds_available` | 422 | `POST /api/delivery-orders/{delivery_order}/dispatch`, `POST /api/warehouse-pick-waves` (baris pesanan yang stoknya kurang) | Only :available of :product can be sent for now. Reduce the quantity or wait for more stock. |
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
+
+## Purchase RFQ & perbandingan penawaran (#2300)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `purchase_rfq.not_draft` | 422 | `PUT`/`DELETE /api/purchase-rfqs/{purchaseRfq}` | Only draft purchase RFQs can be modified. |
+| `purchase_rfq.invalid_status` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/send`, `POST .../quotes`, `POST .../award` | This action is not allowed for the current purchase RFQ status. |
+| `purchase_rfq.incomplete` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/send` | The RFQ needs at least one item and one supplier before it can be sent. |
+| `purchase_rfq.invalid_reference` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/quotes`, `POST .../award` | The selected :attribute does not belong to this RFQ. |
+| `purchase_rfq.already_awarded` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/award` | This purchase RFQ has already been awarded. |
+| `purchase_rfq.incomplete_quote` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/award` | The selected supplier has not quoted every selected item in this RFQ. |
+| `purchase_rfq.item_incomplete` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/award` | The selected item needs a product and unit before it can be awarded. |
+| `purchase_rfq.not_cancellable` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/cancel` | Only draft, sent, or evaluating purchase RFQs can be cancelled. |
+| `purchase_rfq.scope_forbidden` | 403 | All RFQ endpoints when a payload references another branch | You do not have access to the selected branch record. |
+
+Kunci pesan ada di `lang/{en,id}/purchase_rfqs.json`.
+## Insiden data pribadi (#2282)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `personal_data_incident.close_request_required` | 422 | `POST /api/personal-data-incidents/{personalDataIncident}/approve-close` | Closure notes must be submitted before closure can be approved. |
+| `personal_data_incident.invalid_status` | 422 | `PUT /api/personal-data-incidents/{personalDataIncident}`, `DELETE /api/personal-data-incidents/{personalDataIncident}`, `POST .../assess`, `POST .../notify`, `POST .../request-close`, `POST .../approve-close` | This action is not allowed while the incident is ":status". |
+| `personal_data_incident.second_person_required` | 422 | `POST /api/personal-data-incidents/{personalDataIncident}/approve-close` | Closure must be approved by someone other than the person who initiated closure. |
+
+Insiden milik perusahaan atau cabang lain dijawab 404. Kesalahan isian lain (minimal satu waktu pemberitahuan wajib diisi, waktu pemberitahuan sebelum waktu deteksi) dijawab 422 biasa dengan `errors` per kolom, bukan `error_code`.
+
+Kunci pesan ada di `lang/{en,id}/personal_data_incidents.json` (`personal_data_incident.error.*`).
 
 ## Promosi penjualan & kupon (#2302)
 

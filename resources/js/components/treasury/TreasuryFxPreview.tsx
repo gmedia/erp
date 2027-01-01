@@ -39,7 +39,7 @@ const formatRate = (value: string) =>
     });
 
 /**
- * Pratinjau kurs komersial PSAK 10 untuk dokumen bermata uang asing: kurs yang akan dipakai
+ * Pratinjau kurs komersial PSAK 221 untuk dokumen bermata uang asing: kurs yang akan dipakai
  * (manual atau efektif pada tanggal dokumen) beserta perkiraan nilai dasar IDR. Hanya informasi;
  * backend tetap menetapkan kurs dan nilai dasar saat disimpan.
  */

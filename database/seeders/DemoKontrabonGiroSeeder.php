@@ -416,9 +416,10 @@ class DemoKontrabonGiroSeeder extends Seeder
                 (int) $branch->id,
                 $adminId,
             );
+            $depositDate = $date(-3);
             $service->deposit($giro, [
-                'deposited_at' => $date(-3),
-                'bank_account_id' => $bankAccount->id,
+                'deposited_at' => $depositDate,
+                'bank_account_id' => app(ResolveControlAccountAction::class)->execute('11110', $depositDate)->id,
             ]);
         }
 
@@ -439,13 +440,16 @@ class DemoKontrabonGiroSeeder extends Seeder
                 (int) $branch->id,
                 $adminId,
             );
+            $depositDate = $date(-3);
+            $clearedDate = $date(-2);
+            $resolver = app(ResolveControlAccountAction::class);
             $giro = $service->deposit($giro, [
-                'deposited_at' => $date(-3),
-                'bank_account_id' => $bankAccount->id,
+                'deposited_at' => $depositDate,
+                'bank_account_id' => $resolver->execute('11110', $depositDate)->id,
             ]);
             $service->clear($giro, [
-                'cleared_date' => $date(-2),
-                'bank_account_id' => $bankAccount->id,
+                'cleared_date' => $clearedDate,
+                'bank_account_id' => $resolver->execute('11110', $clearedDate)->id,
             ]);
         }
 
@@ -508,9 +512,10 @@ class DemoKontrabonGiroSeeder extends Seeder
                 (int) $branch->id,
                 $adminId,
             );
+            $clearedDate = $date(-1);
             $service->clear($giro, [
-                'cleared_date' => $date(-1),
-                'bank_account_id' => $bankAccount->id,
+                'cleared_date' => $clearedDate,
+                'bank_account_id' => app(ResolveControlAccountAction::class)->execute('11110', $clearedDate)->id,
             ]);
         }
     }
@@ -568,15 +573,17 @@ class DemoKontrabonGiroSeeder extends Seeder
             return;
         }
 
+        $receiptFiscalYear = $this->fiscalYearFor($receiptDate, $fiscalYear);
+        $receiptBankAccount = app(ResolveControlAccountAction::class)->execute('11110', $receiptDate);
         $amount = $this->money($invoice->amount_due);
         $receipt = ArReceipt::query()->create([
             'receipt_number' => $receiptNumber,
             'customer_id' => $invoice->customer_id,
             'branch_id' => $branch->id,
-            'fiscal_year_id' => $fiscalYear->id,
+            'fiscal_year_id' => $receiptFiscalYear->id,
             'receipt_date' => $receiptDate,
             'payment_method' => 'bank_transfer',
-            'bank_account_id' => $bankAccount->id,
+            'bank_account_id' => $receiptBankAccount->id,
             'currency' => 'IDR',
             'exchange_rate' => '1.000000',
             'base_amount' => $amount,
@@ -665,14 +672,17 @@ class DemoKontrabonGiroSeeder extends Seeder
             $dueDate = $invoiceDate->copy()->addDays(30);
         }
 
+        $invoiceDateString = $invoiceDate->toDateString();
+        $invoiceFiscalYear = $this->fiscalYearFor($invoiceDateString, $fiscalYear);
+        $invoiceRevenueAccount = $this->accountByTypeForDate($invoiceDateString, 'revenue') ?? $revenueAccount;
         $money = $this->money($amount);
 
         $invoice = CustomerInvoice::query()->create([
             'invoice_number' => $number,
             'customer_id' => $customer->id,
             'branch_id' => $branch->id,
-            'fiscal_year_id' => $fiscalYear->id,
-            'invoice_date' => $invoiceDate->toDateString(),
+            'fiscal_year_id' => $invoiceFiscalYear->id,
+            'invoice_date' => $invoiceDateString,
             'due_date' => $dueDate->toDateString(),
             'payment_terms' => 'Net 30',
             'currency' => 'IDR',
@@ -694,7 +704,7 @@ class DemoKontrabonGiroSeeder extends Seeder
         CustomerInvoiceItem::query()->create([
             'customer_invoice_id' => $invoice->id,
             'product_id' => null,
-            'account_id' => $revenueAccount->id,
+            'account_id' => $invoiceRevenueAccount->id,
             'description' => 'Penjualan distribusi barang konsumen',
             'quantity' => 1,
             'unit_id' => null,
@@ -740,16 +750,19 @@ class DemoKontrabonGiroSeeder extends Seeder
             $dueDate = $billDate->copy()->addDays(30);
         }
 
+        $billDateString = $billDate->toDateString();
+        $billFiscalYear = $this->fiscalYearFor($billDateString, $fiscalYear);
+        $billExpenseAccount = $this->accountByTypeForDate($billDateString, 'expense') ?? $expenseAccount;
         $money = $this->money($amount);
 
         $bill = SupplierBill::query()->create([
             'bill_number' => $number,
             'supplier_id' => $supplier->id,
             'branch_id' => $branch->id,
-            'fiscal_year_id' => $fiscalYear->id,
+            'fiscal_year_id' => $billFiscalYear->id,
             'supplier_invoice_number' => 'SINV-' . $number,
-            'supplier_invoice_date' => $billDate->toDateString(),
-            'bill_date' => $billDate->toDateString(),
+            'supplier_invoice_date' => $billDateString,
+            'bill_date' => $billDateString,
             'due_date' => $dueDate->toDateString(),
             'payment_terms' => 'Net 30',
             'currency' => 'IDR',
@@ -770,7 +783,7 @@ class DemoKontrabonGiroSeeder extends Seeder
         SupplierBillItem::query()->create([
             'supplier_bill_id' => $bill->id,
             'product_id' => null,
-            'account_id' => $expenseAccount->id,
+            'account_id' => $billExpenseAccount->id,
             'description' => 'Pembelian persediaan barang konsumen',
             'quantity' => 1,
             'unit_price' => $money,
@@ -842,6 +855,21 @@ class DemoKontrabonGiroSeeder extends Seeder
             'updated_at' => $moment,
         ])->saveQuietly();
         $model->timestamps = true;
+    }
+
+    private function fiscalYearFor(string $date, FiscalYear $fallback): FiscalYear
+    {
+        return FiscalYear::query()
+            ->where('start_date', '<=', $date)
+            ->where('end_date', '>=', $date)
+            ->first() ?? $fallback;
+    }
+
+    private function accountByTypeForDate(string $date, string $type): ?Account
+    {
+        $coaVersionId = app(ResolveControlAccountAction::class)->resolveVersion($date)->id;
+
+        return $this->accountByType($coaVersionId, $type);
     }
 
     private function accountByType(int $coaVersionId, string $type): ?Account

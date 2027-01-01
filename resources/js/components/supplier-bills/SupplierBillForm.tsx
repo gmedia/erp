@@ -472,14 +472,23 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-right tabular-nums">
-                                                {formatNumberByRegionalSettings(
-                                                    supplierBillItem.tax_percent ??
-                                                        0,
-                                                    {
-                                                        locale: FORMAT_LOCALE,
-                                                        minimumFractionDigits: 0,
-                                                        maximumFractionDigits: 2,
-                                                    },
+                                                <div>
+                                                    {formatNumberByRegionalSettings(
+                                                        supplierBillItem.tax_percent ??
+                                                            0,
+                                                        {
+                                                            locale: FORMAT_LOCALE,
+                                                            minimumFractionDigits: 0,
+                                                            maximumFractionDigits: 2,
+                                                        },
+                                                    )}
+                                                </div>
+                                                {supplierBillItem.tax_rule_label && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {
+                                                            supplierBillItem.tax_rule_label
+                                                        }
+                                                    </div>
                                                 )}
                                             </TableCell>
                                             <TableCell>

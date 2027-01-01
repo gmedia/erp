@@ -31,6 +31,7 @@ use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillMatchException;
 use App\Models\TaxInvoice;
+use App\Models\TaxRule;
 use App\Models\ThreeWayMatchPolicy;
 use App\Models\User;
 use App\Services\ThreeWayMatch\ThreeWayMatchEvaluator;
@@ -344,6 +345,7 @@ class SupplierBillController extends Controller
             'confirmer',
             'items.product',
             'items.account',
+            'items.taxRule',
         ];
     }
 
@@ -355,6 +357,7 @@ class SupplierBillController extends Controller
             'goods_receipt_id' => GoodsReceipt::class,
             'items.*.goods_receipt_item_id' => GoodsReceiptItem::class,
             'items.*.product_id' => Product::class,
+            'items.*.tax_rule_id' => TaxRule::class,
         ];
     }
 

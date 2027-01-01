@@ -245,6 +245,44 @@ describe('Journal Entry API Endpoints', function () {
         expect($journalEntry->fresh()->description)->not->toBe('Update dua sisi');
     });
 
+    test('update moves draft to another fiscal year and renumbers its entry number series', function () {
+        $fy2027 = FiscalYear::factory()->create([
+            'name' => '2027',
+            'start_date' => '2027-01-01',
+            'end_date' => '2027-12-31',
+            'status' => 'open',
+        ]);
+        $fy2026 = FiscalYear::factory()->create([
+            'name' => '2026',
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'status' => 'open',
+        ]);
+        $journalEntry = JournalEntry::factory()->create([
+            'entry_date' => '2027-01-10',
+            'fiscal_year_id' => $fy2027->id,
+            'entry_number' => 'JV-2027-00001',
+            'status' => 'draft',
+        ]);
+        $account1 = Account::factory()->create();
+        $account2 = Account::factory()->create();
+
+        $response = putJson("/api/journal-entries/{$journalEntry->id}", [
+            'entry_date' => '2026-12-15',
+            'description' => 'Pindah tahun fiskal',
+            'lines' => [
+                ['account_id' => $account1->id, 'debit' => 500, 'credit' => 0],
+                ['account_id' => $account2->id, 'debit' => 0, 'credit' => 500],
+            ],
+        ]);
+
+        $response->assertOk();
+        $journalEntry->refresh();
+
+        expect($journalEntry->fiscal_year_id)->toBe($fy2026->id)
+            ->and($journalEntry->entry_number)->toStartWith('JV-2026-');
+    });
+
     test('destroy deletes journal entry', function () {
         $journalEntry = JournalEntry::factory()->create(['status' => 'draft']);
 

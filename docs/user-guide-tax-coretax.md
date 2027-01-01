@@ -283,9 +283,10 @@ Berkas **Faktur Pajak Digunggung Ritel (XML)** mengikuti susunan berkas contoh r
 untuk bagian **I.A.5** (penyerahan digunggung) di SPT Masa PPN Coretax. Berkas ini **belum pernah diuji impor
 ke Coretax**. Uji impor satu berkas kecil bersama konsultan pajak sebelum dipakai rutin.
 
-> **Belum ada di layar Coretax Exports.** Pilihan jenis ekspor di layar belum memuat Digunggung. Untuk saat
-> ini batch dibuat lewat API `POST /api/coretax-exports` dengan `export_type` `vat_digunggung_xml`. Setelah
-> jadi, berkasnya muncul di daftar dan bisa diunduh seperti biasa.
+> Ekspor ini tersedia di layar **Coretax Exports** (`/coretax-exports`) melalui pilihan
+> **PPN digunggung ritel (XML)** (`vat_digunggung_xml`) dan **PPN digunggung ritel (CSV)**
+> (`vat_digunggung_csv`). Gerbang U6, pembuatan batch simulasi atau produksi, validasi skema XML
+> (`digunggung.xml`), serta pengunduhan berkas bekerja sama seperti jenis ekspor Coretax lainnya.
 
 Isinya penjualan kasir (POS) kepada konsumen akhir. Pesanan yang sudah dibuatkan Faktur Pajak B2B tidak ikut,
 begitu juga faktur penjualan di luar POS.
