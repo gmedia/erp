@@ -21,9 +21,9 @@ class FillSalesBackordersCommand extends Command
         $filled = 0;
         $failed = 0;
 
-        foreach ($shortages->waitingPairs() as [$productId, $warehouseId]) {
+        foreach ($shortages->waitingTargets() as $target) {
             try {
-                $filled += bccomp($action->execute($productId, $warehouseId), '0', 2) > 0 ? 1 : 0;
+                $filled += bccomp($action->execute($target['product_id'], $target['warehouse_id'], $target['company_id']), '0', 2) > 0 ? 1 : 0;
             } catch (Throwable $exception) {
                 report($exception);
                 $failed++;

@@ -22,11 +22,11 @@ class FillSalesBackordersAction
     /**
      * @return string jumlah yang baru dipesankan, dalam satuan stok
      */
-    public function execute(int $productId, int $warehouseId): string
+    public function execute(int $productId, int $warehouseId, ?int $companyId = null): string
     {
         $filled = '0.00';
 
-        foreach ($this->shortages->openLines([[$productId, $warehouseId]])->pluck('sales_order_id')->unique() as $orderId) {
+        foreach ($this->shortages->openLines([[$productId, $warehouseId]], $companyId)->pluck('sales_order_id')->unique() as $orderId) {
             if (bccomp($this->reservations->availableToPromise($productId, $warehouseId), '0', 2) <= 0) {
                 break;
             }

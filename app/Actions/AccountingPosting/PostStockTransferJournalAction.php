@@ -256,21 +256,23 @@ class PostStockTransferJournalAction
     {
         $accountId = Setting::get('inventory_in_transit_account_id');
 
-        if ($accountId === null || $accountId === '') {
+        if (! is_scalar($accountId) || trim((string) $accountId) === '' || ! ctype_digit(trim((string) $accountId))) {
             throw ValidationException::withMessages([
                 'account' => __('accounting_posting.in_transit_account_missing'),
             ]);
         }
 
-        // Akun dipilih lewat Setting, tetapi tetap harus aktif dan berasal dari COA
-        // yang berlaku untuk tanggal jurnal (satu sumber kebenaran dengan akun kontrol lain).
-        $version = $this->resolveControlAccount->resolveVersion($entryDate);
+        $primary = Account::query()->find((int) trim((string) $accountId));
 
-        $account = Account::query()
-            ->where('id', (int) $accountId)
-            ->where('coa_version_id', $version->id)
-            ->where('is_active', true)
-            ->first();
+        if ($primary === null) {
+            throw ValidationException::withMessages([
+                'account' => __('accounting_posting.in_transit_account_missing'),
+            ]);
+        }
+
+        // Setting menyimpan satu akun master; untuk jurnal lintas tahun fiskal, petakan ke
+        // padanan leaf aktif di COA tanggal jurnal (kode sama / mapping), tetap fail-closed.
+        $account = $this->resolveControlAccount->resolveLeafCounterpart($primary, $entryDate);
 
         if ($account === null) {
             throw ValidationException::withMessages([

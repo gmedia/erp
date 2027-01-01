@@ -128,9 +128,11 @@ test('it can filter the report by various parameters', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.asset_code', 'IT-001');
 
-    // Filter by date range
+    // Filter by date range (relatif terhadap now agar tetap valid setelah rollover tahun)
     Sanctum::actingAs($this->user, ['*']);
-    $this->getJson('/api/reports/maintenance-cost?start_date=2025-12-01&end_date=2026-12-31')
+    $startDate = now()->subDays(30)->toDateString();
+    $endDate = now()->addDay()->toDateString();
+    $this->getJson("/api/reports/maintenance-cost?start_date={$startDate}&end_date={$endDate}")
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.asset_code', 'FR-001'); // IT-001 performed_at is 2025-01-01

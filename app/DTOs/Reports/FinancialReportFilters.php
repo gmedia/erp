@@ -9,6 +9,9 @@ namespace App\DTOs\Reports;
  */
 final readonly class FinancialReportFilters
 {
+    /**
+     * @param  list<string>|null  $departmentKeys
+     */
     public function __construct(
         public int $fiscalYearId,
         public int $companyId,
@@ -16,5 +19,6 @@ final readonly class FinancialReportFilters
         public ?int $branchId = null,
         public ?int $departmentId = null,
         public bool $withoutDepartment = false,
+        public ?array $departmentKeys = null,
     ) {}
 }

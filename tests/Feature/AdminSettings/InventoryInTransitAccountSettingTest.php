@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Account;
+use App\Models\CoaVersion;
 use App\Models\Setting;
 use Database\Seeders\CoaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,7 +63,8 @@ test('akun induk (bukan daun) untuk persediaan dalam perjalanan ditolak 422', fu
 test('seed COA menambahkan akun persediaan dalam perjalanan di bawah aset lancar dan mengisi setting', function () {
     $this->seed(CoaSeeder::class);
 
-    $account = Account::query()->where('code', '11310')->first();
+    $coa = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();
+    $account = Account::query()->where('coa_version_id', $coa->id)->where('code', '11310')->first();
 
     expect($account)->not->toBeNull()
         ->and($account->name)->toBe('Inventory in Transit')
@@ -76,5 +78,7 @@ test('seed COA idempoten untuk akun persediaan dalam perjalanan', function () {
     $this->seed(CoaSeeder::class);
     $this->seed(CoaSeeder::class);
 
-    expect(Account::query()->where('code', '11310')->count())->toBe(1);
+    $coa = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();
+
+    expect(Account::query()->where('coa_version_id', $coa->id)->where('code', '11310')->count())->toBe(1);
 });

@@ -12,6 +12,7 @@ import {
     CONSOLIDATION_VARIANT,
     companyOptionLabel,
     formatOwnership,
+    toSalesBackorderMode,
 } from './company-helpers';
 
 interface CompanyViewDialogProps {
@@ -104,6 +105,12 @@ export const CompanyViewDialog = memo<CompanyViewDialogProps>(
                             item.is_active
                                 ? 'status_active'
                                 : 'status_inactive',
+                        )}
+                    />
+                    <ViewField
+                        label={field('sales_backorder_enabled')}
+                        value={t(
+                            `sales_backorder.ui.mode_${toSalesBackorderMode(item.sales_backorder_enabled)}`,
                         )}
                     />
                     <ViewField label={field('address')} value={item.address} />

@@ -22,5 +22,19 @@ generateModuleTests({
 
     // Export
     exportApiPath: '/api/products/export',
-    expectedExportColumns: ['ID', 'Code', 'Name', 'Type', 'Category', 'Unit', 'Cost', 'Selling Price', 'Status', 'Created At'],
+    expectedExportColumns: [
+        'ID',
+        'Code',
+        'Name',
+        'Type',
+        'Category',
+        'Unit',
+        'Cost',
+        'Selling Price',
+        'Status',
+        'Created At',
+        'Variant Group',
+        'Variant Group Code',
+        'Variant Attributes',
+    ],
 });
