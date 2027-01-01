@@ -1059,3 +1059,14 @@ Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
 | `support_ticket.closed` | 422 | `PUT /api/support-tickets/{supportTicket}`, `POST /api/support-tickets/{supportTicket}/comments`, `POST /api/portal/v1/customer/support-tickets/{supportTicketUlid}/comments` | Closed support tickets cannot be modified or replied to. |
 
 Kunci pesan ada di `lang/{en,id}/support_tickets.json` (`support_ticket.error.*`).
+## Insiden data pribadi (#2282)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `personal_data_incident.close_request_required` | 422 | `POST /api/personal-data-incidents/{personalDataIncident}/approve-close` | Closure notes must be submitted before closure can be approved. |
+| `personal_data_incident.invalid_status` | 422 | `PUT /api/personal-data-incidents/{personalDataIncident}`, `DELETE /api/personal-data-incidents/{personalDataIncident}`, `POST .../assess`, `POST .../notify`, `POST .../request-close`, `POST .../approve-close` | This action is not allowed while the incident is ":status". |
+| `personal_data_incident.second_person_required` | 422 | `POST /api/personal-data-incidents/{personalDataIncident}/approve-close` | Closure must be approved by someone other than the person who initiated closure. |
+
+Insiden milik perusahaan atau cabang lain dijawab 404. Kesalahan isian lain (minimal satu waktu pemberitahuan wajib diisi, waktu pemberitahuan sebelum waktu deteksi) dijawab 422 biasa dengan `errors` per kolom, bukan `error_code`.
+
+Kunci pesan ada di `lang/{en,id}/personal_data_incidents.json` (`personal_data_incident.error.*`).

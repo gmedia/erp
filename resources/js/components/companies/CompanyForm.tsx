@@ -20,7 +20,9 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { CONSOLIDATION_METHODS, type Company } from '@/types/company';
 import {
     companyFormSchema,
+    SALES_BACKORDER_MODES,
     type CompanyFormData,
+    type SalesBackorderMode,
 } from '@/utils/company-schemas';
 import { AlertCircleIcon } from 'lucide-react';
 import {
@@ -42,6 +44,12 @@ interface CompanyFormProps {
 }
 
 const FP = 'form_fields.companies';
+
+const SALES_BACKORDER_FALLBACKS: Record<SalesBackorderMode, string> = {
+    inherit: 'Inherit global setting',
+    enabled: 'Enabled (accept beyond stock)',
+    disabled: 'Disabled (require available stock)',
+};
 
 function label(key: string, fallback: string) {
     return { key: `${FP}.${key}`, fallback };
@@ -214,6 +222,13 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
             fallback: method,
         },
     }));
+    const backorderOptions = SALES_BACKORDER_MODES.map((mode) => ({
+        value: mode,
+        label: {
+            key: `sales_backorder.ui.mode_${mode}`,
+            fallback: SALES_BACKORDER_FALLBACKS[mode],
+        },
+    }));
 
     return (
         <>
@@ -341,6 +356,19 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
                     'portal_enabled',
                     'Enable customer and supplier portal',
                 )}
+            />
+            <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-foreground">
+                    {t(`${FP}.section_sales`)}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                    {t('sales_backorder.ui.company_hint')}
+                </p>
+            </div>
+            <SelectField
+                name="sales_backorder_enabled"
+                label={label('sales_backorder_enabled', 'Sales backorders')}
+                options={backorderOptions}
             />
             <ImageUploadField
                 name="logo_upload_id"

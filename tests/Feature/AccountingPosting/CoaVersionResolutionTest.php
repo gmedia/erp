@@ -137,15 +137,44 @@ test('dua COA aktif tahun sama: posting ditolak 422 dan tidak menyimpan jurnal',
     expect(JournalEntry::count())->toBe($before);
 });
 
-test('baris jurnal dari COA lain ditolak 422', function () {
+test('baris jurnal dari COA lain ditolak 422 bila tidak ada padanan aktif di COA tanggal jurnal', function () {
+    $fy2025 = coaResFiscalYear('2025');
+    $fy2026 = coaResFiscalYear('2026');
+    $coa2025 = coaResVersion($fy2025);
+    coaResVersion($fy2026);
+
+    $onlyIn2025 = Account::factory()->create([
+        'coa_version_id' => $coa2025->id,
+        'code' => '49999',
+        'name' => 'Akun khusus COA 2025',
+        'type' => 'revenue',
+        'normal_balance' => 'credit',
+        'is_active' => true,
+    ]);
+
+    // Kas dari COA 2026 (benar), pendapatan tanpa padanan di COA 2026 (salah).
+    expect(fn () => coaResPostJournal('2026-03-01', [
+        coaResAccountId($coa2025, '11110'),
+        $onlyIn2025->id,
+    ]))->toThrow(ValidationException::class);
+});
+
+test('baris jurnal dari COA aktif lain dipetakan ke COA tanggal jurnal lewat kode sama', function () {
     $fy2025 = coaResFiscalYear('2025');
     $fy2026 = coaResFiscalYear('2026');
     $coa2025 = coaResVersion($fy2025);
     $coa2026 = coaResVersion($fy2026);
 
-    // Kas dari COA 2026 (benar), pendapatan dari COA 2025 (salah).
-    expect(fn () => coaResPostJournal('2026-03-01', [
-        coaResAccountId($coa2026, '11110'),
+    $entry = coaResPostJournal('2026-03-01', [
+        coaResAccountId($coa2025, '11110'),
         coaResAccountId($coa2025, '41000'),
-    ]))->toThrow(ValidationException::class);
+    ]);
+
+    $accountIds = $entry->lines()->pluck('account_id')->unique()->sort()->values()->all();
+
+    expect($entry->status)->toBe('posted')
+        ->and($accountIds)->toBe([
+            coaResAccountId($coa2026, '11110'),
+            coaResAccountId($coa2026, '41000'),
+        ]);
 });
