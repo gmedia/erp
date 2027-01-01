@@ -20,6 +20,30 @@ const CURRENT_YEAR = new Date().getFullYear();
 const VALIDATION_XML_BATCH = 'CTX-209901-E2EXML01';
 const VALIDATION_CSV_BATCH = 'CTX-209902-E2ECSV01';
 const VALIDATION_QUEUED_BATCH = 'CTX-209903-E2EQUE01';
+const VALIDATION_DIGUNGGUNG_XML_BATCH = 'CTX-209904-E2EDIG01';
+const VALIDATION_DIGUNGGUNG_CSV_BATCH = 'CTX-209905-E2EDIC01';
+const VALIDATION_DIGUNGGUNG_XML = `<?xml version="1.0" encoding="utf-8"?>
+<RetailInvoiceBulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="schema.xsd">
+    <TIN>0961234567012000</TIN>
+    <TaxPeriodMonth>4</TaxPeriodMonth>
+    <TaxPeriodYear>2099</TaxPeriodYear>
+    <ListOfRetailInvoice>
+        <RetailInvoice>
+            <TrxCode>Normal</TrxCode>
+            <BuyerName>-</BuyerName>
+            <BuyerIdOpt>NIK</BuyerIdOpt>
+            <BuyerIdNumber>0000000000000000</BuyerIdNumber>
+            <GoodServiceOpt>A</GoodServiceOpt>
+            <SerialNo>POS-2099-0001</SerialNo>
+            <TransactionDate>2099-04-15</TransactionDate>
+            <TaxBaseSellingPrice>1000000</TaxBaseSellingPrice>
+            <OtherTaxBaseSellingPrice>916667</OtherTaxBaseSellingPrice>
+            <VAT>110000</VAT>
+            <STLG>0</STLG>
+            <Info/>
+        </RetailInvoice>
+    </ListOfRetailInvoice>
+</RetailInvoiceBulk>`;
 const VALIDATION_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <TaxInvoiceBulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="TaxInvoice.xsd">
     <TIN>0961234567012000</TIN>
@@ -68,6 +92,9 @@ interface ValidationFixture {
     xmlBatchNumber: string;
     csvBatchNumber: string;
     queuedBatchNumber: string;
+    digunggungXmlUlid: string;
+    digunggungXmlBatchNumber: string;
+    digunggungCsvBatchNumber: string;
 }
 
 function runTinker(php: string): string {
@@ -101,10 +128,20 @@ function createValidationFixture(): ValidationFixture {
     const csvBase64 = Buffer.from('Nomor Faktur,DPP,PPN\n', 'utf8').toString(
         'base64',
     );
+    const digunggungXmlBase64 = Buffer.from(
+        VALIDATION_DIGUNGGUNG_XML,
+        'utf8',
+    ).toString('base64');
+    const digunggungCsvBase64 = Buffer.from(
+        'Kode Aturan Pajak,DPP Bruto,PPN Bruto,DPP Netto,PPN Netto\n',
+        'utf8',
+    ).toString('base64');
     const php = [
         `$branch = \\App\\Models\\Branch::query()->orderBy('id')->firstOrFail();`,
         `$xmlTemplate = \\App\\Models\\CoretaxExportTemplate::query()->where('export_type', 'vat_output_xml')->orderBy('id')->firstOrFail();`,
         `$csvTemplate = \\App\\Models\\CoretaxExportTemplate::query()->where('export_type', 'vat_input_csv')->orderBy('id')->firstOrFail();`,
+        `$digunggungXmlTemplate = \\App\\Models\\CoretaxExportTemplate::query()->where('export_type', 'vat_digunggung_xml')->orderBy('id')->firstOrFail();`,
+        `$digunggungCsvTemplate = \\App\\Models\\CoretaxExportTemplate::query()->where('export_type', 'vat_digunggung_csv')->orderBy('id')->firstOrFail();`,
         `$disk = \\App\\Support\\ExportStorage::privateDiskName();`,
         `$upsert = function (string $batchNumber, int $month, string $status, $template, ?string $content, string $extension) use ($branch, $disk) {`,
         `    $batch = \\App\\Models\\CoretaxExportBatch::query()->updateOrCreate(`,
@@ -144,11 +181,16 @@ function createValidationFixture(): ValidationFixture {
         `$xml = $upsert('${VALIDATION_XML_BATCH}', 1, 'completed', $xmlTemplate, base64_decode('${xmlBase64}'), 'xml');`,
         `$csv = $upsert('${VALIDATION_CSV_BATCH}', 2, 'completed', $csvTemplate, base64_decode('${csvBase64}'), 'csv');`,
         `$queued = $upsert('${VALIDATION_QUEUED_BATCH}', 3, 'queued', $xmlTemplate, null, 'xml');`,
+        `$digunggungXml = $upsert('${VALIDATION_DIGUNGGUNG_XML_BATCH}', 4, 'completed', $digunggungXmlTemplate, base64_decode('${digunggungXmlBase64}'), 'xml');`,
+        `$digunggungCsv = $upsert('${VALIDATION_DIGUNGGUNG_CSV_BATCH}', 5, 'completed', $digunggungCsvTemplate, base64_decode('${digunggungCsvBase64}'), 'csv');`,
         `echo json_encode([`,
         `    'xmlUlid' => $xml->ulid,`,
         `    'xmlBatchNumber' => $xml->batch_number,`,
         `    'csvBatchNumber' => $csv->batch_number,`,
         `    'queuedBatchNumber' => $queued->batch_number,`,
+        `    'digunggungXmlUlid' => $digunggungXml->ulid,`,
+        `    'digunggungXmlBatchNumber' => $digunggungXml->batch_number,`,
+        `    'digunggungCsvBatchNumber' => $digunggungCsv->batch_number,`,
         `]) . PHP_EOL;`,
     ].join('\n');
 
@@ -384,6 +426,76 @@ test.describe('Ekspor Coretax: batch simulasi', () => {
         expect(response.status()).toBe(202);
         await expect(dialog).toBeHidden();
     });
+
+    test('opsi PPN digunggung ritel (XML & CSV) tersedia di dialog dan membuat batch simulasi XML', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        await page.goto('/coretax-exports');
+
+        await page.getByRole('button', { name: 'Tambah' }).first().click();
+        const dialog = page.getByRole('dialog').first();
+        await expect(dialog).toBeVisible();
+
+        await dialog.getByRole('combobox', { name: 'Cabang' }).click();
+        await page.getByRole('listitem').first().getByRole('button').click();
+
+        await dialog.getByRole('combobox', { name: 'Jenis ekspor' }).click();
+        await expect(
+            page.getByRole('option', { name: 'PPN digunggung ritel (CSV)' }),
+        ).toBeVisible();
+        await page
+            .getByRole('option', { name: 'PPN digunggung ritel (XML)' })
+            .click();
+
+        await dialog.getByRole('combobox', { name: 'Templat ekspor' }).click();
+        await page
+            .getByRole('listitem')
+            .getByRole('button', {
+                name: /Faktur Pajak Digunggung Ritel \(XML\)/,
+            })
+            .first()
+            .click();
+
+        await expect(
+            dialog.getByText('Templat belum disetujui (U6)'),
+        ).toBeVisible();
+        const simulationSwitch = dialog.getByRole('switch', {
+            name: 'Simulasi',
+        });
+        await expect(simulationSwitch).toBeChecked();
+        await expect(simulationSwitch).toBeDisabled();
+
+        await dialog
+            .getByRole('combobox', { name: 'Bulan masa pajak' })
+            .click();
+        await page.getByRole('option').first().click();
+
+        await dialog
+            .getByRole('combobox', { name: 'Tahun masa pajak' })
+            .click();
+        await page
+            .getByRole('option', { name: String(CURRENT_YEAR), exact: true })
+            .click();
+
+        const createResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/coretax-exports') &&
+                response.request().method() === 'POST',
+        );
+        await dialog
+            .getByRole('button', { name: 'Tambah', exact: true })
+            .click();
+
+        const response = await createResponse;
+        expect(response.status()).toBe(202);
+        const body = (await response.json()) as {
+            data: { export_type: string; is_simulation: boolean };
+        };
+        expect(body.data.export_type).toBe('vat_digunggung_xml');
+        expect(body.data.is_simulation).toBe(true);
+        await expect(dialog).toBeHidden();
+    });
 });
 
 test.describe('Ekspor Coretax: persetujuan U6 templat', () => {
@@ -519,5 +631,41 @@ test.describe('Ekspor Coretax: validasi skema XML', () => {
         await expect(
             validateButton(page, fixture.queuedBatchNumber),
         ).toBeDisabled();
+        await expect(
+            validateButton(page, fixture.digunggungXmlBatchNumber),
+        ).toBeEnabled();
+        await expect(
+            validateButton(page, fixture.digunggungCsvBatchNumber),
+        ).toBeDisabled();
+    });
+
+    test('batch PPN digunggung XML selesai membuka dialog validasi skema digunggung.xml', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        await gotoBatches(page);
+
+        const button = validateButton(page, fixture.digunggungXmlBatchNumber);
+        await expect(button).toBeEnabled();
+
+        const validateResponse = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `/api/coretax-exports/${fixture.digunggungXmlUlid}/validate`,
+        );
+        await button.click();
+        expect((await validateResponse).status()).toBe(200);
+
+        const dialog = page.getByTestId('coretax-validation-dialog');
+        await expect(dialog).toBeVisible();
+        await expect(
+            dialog.getByText(fixture.digunggungXmlBatchNumber),
+        ).toBeVisible();
+        await expect(dialog.getByText('vat_digunggung_xml')).toBeVisible();
+        await expect(dialog.getByText('digunggung.xml')).toBeVisible();
+        await expect(
+            dialog.getByTestId('coretax-validation-status'),
+        ).toHaveText('XML valid sesuai skema');
     });
 });

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Actions\AccountingPosting\ResolveControlAccountAction;
 use App\Actions\DocumentSequences\EnsureDefaultDocumentSequenceAction;
 use App\Actions\DocumentSequences\SyncYearlyDocumentCounterAction;
 use App\Models\Account;
@@ -356,8 +357,9 @@ class SalesO2cDemoSeeder extends Seeder
      * @param  list<array{string, int, string}>  $specs
      * @return list<array<string, mixed>>
      */
-    private function buildLines(array $specs, Customer $customer): array
+    private function buildLines(array $specs, Customer $customer, ?Carbon $date = null): array
     {
+        $revenueAccountId = $date !== null ? $this->revenueAccountIdForDate($date) : $this->revenueAccountId;
         $lines = [];
 
         foreach ($specs as $index => [$code, $qty, $discountPercent]) {
@@ -374,7 +376,7 @@ class SalesO2cDemoSeeder extends Seeder
                 'product_id' => $product->id,
                 'item_type' => $isService ? SalesOrderItem::ITEM_TYPE_SERVICE : SalesOrderItem::ITEM_TYPE_STOCKABLE,
                 'unit_id' => $product->unit_id,
-                'account_id' => $this->revenueAccountId,
+                'account_id' => $revenueAccountId,
                 'description' => $product->name,
                 'quantity' => $quantity,
                 'unit_price' => $price,
@@ -429,8 +431,8 @@ class SalesO2cDemoSeeder extends Seeder
     {
         foreach (self::QUOTATIONS as $sequence => $spec) {
             $customer = $this->customer($spec['customer']);
-            $lines = $this->buildLines($spec['lines'], $customer);
             $date = $this->daysAgo($spec['days']);
+            $lines = $this->buildLines($spec['lines'], $customer, $date);
 
             $quotation = SalesQuotation::query()->updateOrCreate(
                 ['quotation_number' => $this->number('SQ', $sequence)],
@@ -465,8 +467,8 @@ class SalesO2cDemoSeeder extends Seeder
             $customer = $this->customer($spec['customer']);
             $quotation = $spec['quotation'] !== null ? $this->quotations[$spec['quotation']] : null;
             $lineSpecs = $quotation !== null ? self::QUOTATIONS[$spec['quotation']]['lines'] : $spec['lines'];
-            $lines = $this->buildLines($lineSpecs, $customer);
             $date = $this->daysAgo($spec['days']);
+            $lines = $this->buildLines($lineSpecs, $customer, $date);
             $confirmed = ! in_array($spec['status'], [SalesOrder::STATUS_DRAFT, SalesOrder::STATUS_PENDING_APPROVAL], true);
 
             $order = SalesOrder::query()->updateOrCreate(
@@ -563,6 +565,18 @@ class SalesO2cDemoSeeder extends Seeder
         }
 
         $order->forceFill(['billed_amount' => $billed])->save();
+    }
+
+    private function revenueAccountIdForDate(Carbon $date): ?int
+    {
+        $coaVersionId = app(ResolveControlAccountAction::class)
+            ->resolveVersion($date->toDateString())
+            ->id;
+
+        return Account::query()
+            ->where('coa_version_id', $coaVersionId)
+            ->where('code', '41000')
+            ->value('id') ?? $this->revenueAccountId;
     }
 
     private function fiscalYearIdFor(Carbon $date): int

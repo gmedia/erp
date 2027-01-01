@@ -9,12 +9,17 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('issue-436-receipt-quantity');
+
+// Payload memakai now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-06-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 /**
  * Issue #436 butir 2 dan keputusan product owner (1):

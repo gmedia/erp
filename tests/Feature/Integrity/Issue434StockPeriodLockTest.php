@@ -20,12 +20,17 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\StockPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('stock-period-lock-issue-434');
+
+// Pembatalan/edit memakai now(); patok ke 2026 agar skenario "bulan ini" tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-06-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 /**
  * Issue #434: perubahan stok bertanggal di periode tertutup (monthly/annual) ditolak 422,

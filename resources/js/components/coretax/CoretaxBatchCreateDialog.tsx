@@ -56,6 +56,14 @@ const EXPORT_TYPE_LABELS: Record<CoretaxExportType, Option['label']> = {
         key: 'coretax_exports.type_nota_retur_xml',
         fallback: 'Input tax invoice return (XML)',
     },
+    vat_digunggung_xml: {
+        key: 'coretax_exports.type_vat_digunggung_xml',
+        fallback: 'Retail VAT digunggung (XML)',
+    },
+    vat_digunggung_csv: {
+        key: 'coretax_exports.type_vat_digunggung_csv',
+        fallback: 'Retail VAT digunggung (CSV)',
+    },
     withholding_bupot_xml: {
         key: 'coretax_exports.type_withholding_bupot_xml',
         fallback: 'Withholding slip (XML)',

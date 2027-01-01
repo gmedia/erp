@@ -82,7 +82,7 @@ class CreateJournalEntryAction
         ProjectCostTagGuard::assertLines($normalizedLines, $companyId, 'lines', $projectBranchId, $allowClosedProjects);
 
         if ($validateAccounts) {
-            $this->assertLinesUseActiveAccounts($normalizedLines, $data['entry_date']);
+            $normalizedLines = $this->assertLinesUseActiveAccounts($normalizedLines, $data['entry_date']);
         }
 
         return TransactionRetrier::run(function () use (
@@ -137,8 +137,7 @@ class CreateJournalEntryAction
             // awal REC-) tidak merusak urutan nomor.
             $entryPrefix = $entryNumberPrefix . $fiscalYear->name . '-';
 
-            $lastEntry = JournalEntry::where('fiscal_year_id', $fiscalYear->id)
-                ->where('entry_number', 'like', $entryPrefix . '%')
+            $lastEntry = JournalEntry::where('entry_number', 'like', $entryPrefix . '%')
                 ->lockForUpdate()
                 ->orderBy('entry_number', 'desc')
                 ->first();
