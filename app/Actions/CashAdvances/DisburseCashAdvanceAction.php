@@ -42,16 +42,17 @@ class DisburseCashAdvanceAction
                 throw ApiErrorException::translated(422, 'treasury.cash_advance_not_approved', 'treasury.cash_advance_not_approved');
             }
 
+            $entryDate = Carbon::now()->toDateString();
+
             $advanceAccount = $this->controlAccounts->resolveFxAccount(
                 'treasury_employee_advance_account_id',
-                $locked->request_date->toDateString(),
+                $entryDate,
             );
 
             if ($paymentAccountId === (int) $advanceAccount->id) {
                 throw ApiErrorException::translated(422, 'treasury.counterpart_equals_fund_account', 'treasury.counterpart_equals_fund_account');
             }
 
-            $entryDate = Carbon::now()->toDateString();
             $this->assertPeriodOpen($entryDate);
 
             $base = (string) $locked->base_amount;

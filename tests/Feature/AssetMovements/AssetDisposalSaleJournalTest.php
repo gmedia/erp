@@ -10,6 +10,7 @@ use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -17,6 +18,10 @@ use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('asset-disposal-journal');
+
+// Pembalikan pelepasan memakai now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-07-01 10:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 beforeEach(function () {
     Sanctum::actingAs(createTestUserWithPermissions([

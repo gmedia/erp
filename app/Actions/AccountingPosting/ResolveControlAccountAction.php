@@ -162,6 +162,17 @@ class ResolveControlAccountAction
     }
 
     /**
+     * Padanan aktif akun $primary di CoaVersion $coaVersion lewat kode sama lalu account_mappings,
+     * tanpa mewajibkan daun (baris jurnal boleh memakai akun kelompok pada jalur penutupan/pembalik).
+     * Dipakai validasi baris jurnal agar akun dari COA aktif lain (mis. COA tahun lalu yang masih
+     * aktif saat rollover) dipetakan ke COA tanggal jurnal; pemanggil tetap memeriksa status COA sumber.
+     */
+    public function resolveCounterpartInVersion(Account $primary, CoaVersion $coaVersion): ?Account
+    {
+        return $this->mapToVersion($primary, $coaVersion);
+    }
+
+    /**
      * COA version aktif yang berlaku untuk tanggal jurnal. Dipakai juga oleh
      * validasi baris jurnal agar seluruh akun berasal dari COA yang sama.
      */
