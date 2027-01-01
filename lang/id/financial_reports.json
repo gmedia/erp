@@ -1,7 +1,9 @@
 {
+    "financial_reports.department_invalid": "Departemen yang dipilih tidak valid untuk perusahaan aktif.",
     "financial_reports.pdf.button": "PDF",
     "financial_reports.pdf.comparison_year": "Tahun Pembanding",
     "financial_reports.pdf.departments": "Departemen {from}-{to} dari {total}",
+    "financial_reports.pdf.overall_total": "Total Keseluruhan",
     "financial_reports.pdf.printed_at": "Dicetak Pada",
     "financial_reports.pdf.too_large": "Laporan ini terlalu besar untuk PDF. Gunakan Ekspor untuk mengunduhnya sebagai berkas Excel.",
     "financial_reports.pdf.trial_balance_summary": "Ringkasan Neraca Saldo",

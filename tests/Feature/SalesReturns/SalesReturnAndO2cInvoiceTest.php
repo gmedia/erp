@@ -48,6 +48,11 @@ use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('sales-returns');
 
+// Aksi penagihan memakai Carbon::now() untuk tanggal faktur; patok ke 2026 agar
+// seluruh dokumen tetap berada di FY 2026 yang dibuat helper tes.
+beforeEach(fn () => Carbon::setTestNow('2026-01-16 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
+
 /*
  * Tes O2C berbasis surat jalan + retur penjualan (T1B-PR8).
  *

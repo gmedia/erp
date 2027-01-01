@@ -8,6 +8,7 @@ use App\Http\Controllers\ArOutstandingReportController;
 use App\Http\Controllers\AssetReportController;
 use App\Http\Controllers\BookValueDepreciationReportController;
 use App\Http\Controllers\CustomerStatementReportController;
+use App\Http\Controllers\DemandForecastReportController;
 use App\Http\Controllers\FinancialReportPdfController;
 use App\Http\Controllers\GoodsReceiptReportController;
 use App\Http\Controllers\InventoryStocktakeVarianceReportController;
@@ -77,6 +78,10 @@ Route::prefix('reports')->group(function () {
         ->middleware('permission:inventory_valuation_report');
     Route::get('stock-movement', [StockMovementReportController::class, 'index'])
         ->middleware('permission:stock_movement_report');
+    Route::get('demand-forecast', [DemandForecastReportController::class, 'index'])
+        ->middleware('permission:stock_monitor');
+    Route::get('demand-forecast/export', [DemandForecastReportController::class, 'export'])
+        ->middleware('permission:stock_monitor');
     Route::get('wms-bin-occupancy', [WmsBinOccupancyReportController::class, 'index'])
         ->middleware('permission:wms_bin_occupancy_report');
     Route::post('stock-movement/export', [StockMovementReportController::class, 'export'])

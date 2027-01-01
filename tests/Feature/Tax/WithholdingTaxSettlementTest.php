@@ -27,6 +27,7 @@ use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\WithholdingTaxSlip;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 
@@ -36,6 +37,10 @@ use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('withholding-tax');
+
+// Pembatalan/void memposting jurnal pembalik bertanggal now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-03-20 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 /**
  * User ber-izin faktur pajak yang terikat ke satu cabang (pola TaxInvoiceLifecycleTest).

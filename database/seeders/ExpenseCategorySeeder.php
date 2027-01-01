@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Account;
 use App\Models\CoaVersion;
 use App\Models\ExpenseCategory;
+use App\Support\Demo\DemoCalendar;
 use Illuminate\Database\Seeder;
 
 /**
@@ -49,7 +50,8 @@ class ExpenseCategorySeeder extends Seeder
      */
     private function defaultExpenseAccountId(): ?int
     {
-        $coaVersionId = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->value('id');
+        $coaVersionId = DemoCalendar::currentCoaVersionId()
+            ?? CoaVersion::query()->where('name', 'COA 2026 Enhanced')->value('id');
 
         if ($coaVersionId === null) {
             return null;

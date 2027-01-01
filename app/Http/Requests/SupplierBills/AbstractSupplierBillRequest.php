@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\HasInvoiceLikeRules;
 use App\Http\Requests\Concerns\HasTransactionAmountRules;
 use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
 use App\Models\PurchaseOrderItem;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Contracts\Validation\Validator;
 
 abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
@@ -45,6 +46,7 @@ abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
             ...$this->totalAmountRules(),
 
             ...$this->invoiceLikeItemRules(),
+            'items.*.tax_rule_id' => ['nullable', StrictPositiveInt::rule(), 'exists:tax_rules,id'],
             'items.*.goods_receipt_item_id' => ['nullable', 'integer', 'exists:goods_receipt_items,id'],
             // Tautan baris PO dipertahankan saat staf AP menyunting tagihan vendor (anti tagih ganda).
             'items.*.purchase_order_item_id' => ['nullable', 'integer', 'exists:purchase_order_items,id'],

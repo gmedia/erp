@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Data demo modul Proyek & PSA (T4C-PR6, #1120): proyek aktif dan selesai, WBS, anggota tim, timesheet
  * (disetujui, diajukan, draf), milestone, serapan biaya tenaga kerja, beban langsung, dan pengakuan
- * pendapatan PSAK 72 untuk tiap mode penagihan (tarif tetap, waktu & bahan, milestone, internal).
+ * pendapatan PSAK 115 untuk tiap mode penagihan (tarif tetap, waktu & bahan, milestone, internal).
  *
  * Idempoten: kunci alami `project_number` / `timesheet_number` / (proyek, kode|karyawan|urutan); seed ulang
  * memperbarui baris yang sama. Jurnal dibuat lewat action aplikasi dan dilewati bila sudah ada
@@ -528,7 +528,7 @@ class ProjectDemoSeeder extends Seeder
     }
 
     /**
-     * Pengakuan pendapatan PSAK 72 per proyek berpendapatan; periode yang sudah diakui dilewati (unik proyek-periode).
+     * Pengakuan pendapatan PSAK 115 per proyek berpendapatan; periode yang sudah diakui dilewati (unik proyek-periode).
      *
      * @param  array<string, Project>  $projects
      */

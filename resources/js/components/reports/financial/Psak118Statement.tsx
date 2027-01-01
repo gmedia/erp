@@ -3,6 +3,8 @@ import {
     FinancialReportTotals,
     type ReportAccountNode,
 } from '@/components/reports/financial/FinancialReportSection';
+import { Psak118MpmSection } from '@/components/reports/financial/Psak118MpmSection';
+import type { Psak118MpmMeasure } from '@/components/reports/financial/psak118-mpm';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { IncomeStatementCategory } from '@/types/account';
@@ -27,7 +29,14 @@ const totalsOf = (totals: Psak118Report['totals'], key: string) => ({
 export function Psak118Statement({
     report,
     showComparison,
-}: Readonly<{ report: Psak118Report; showComparison: boolean }>) {
+    measures = [],
+    fiscalYearId,
+}: Readonly<{
+    report: Psak118Report;
+    showComparison: boolean;
+    measures?: readonly Psak118MpmMeasure[];
+    fiscalYearId?: number;
+}>) {
     const { t } = useTranslation();
 
     return (
@@ -57,6 +66,11 @@ export function Psak118Statement({
                     </Card>
                 </div>
             ))}
+            <Psak118MpmSection
+                measures={measures}
+                showComparison={showComparison}
+                fiscalYearId={fiscalYearId}
+            />
         </div>
     );
 }

@@ -14,6 +14,10 @@ export interface SourceLineOption {
     unit_price?: string | null;
     discount_percent?: string | null;
     tax_percent?: string | null;
+    tax_rule_id?: number | string | null;
+    tax_rule_code?: string | null;
+    tax_rule_name?: string | null;
+    dpp_multiplier_snapshot?: string | null;
     remaining_quantity?: string | null;
 }
 

@@ -77,6 +77,7 @@ function prcsReferences(): array
         'purchase-orders' => [
             'supplier_id' => Supplier::class,
             'items.*.purchase_request_item_id' => PurchaseRequestItem::class,
+            'items.*.tax_rule_id' => TaxRule::class,
             ...$product,
         ],
         'purchase-requests' => ['requested_by' => Employee::class, ...$product],
@@ -94,6 +95,7 @@ function prcsReferences(): array
             'purchase_order_id' => PurchaseOrder::class,
             'goods_receipt_id' => GoodsReceipt::class,
             'items.*.goods_receipt_item_id' => GoodsReceiptItem::class,
+            'items.*.tax_rule_id' => TaxRule::class,
             ...$product,
         ],
         'supplier-returns' => [
