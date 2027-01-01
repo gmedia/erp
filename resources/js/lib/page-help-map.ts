@@ -105,6 +105,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/customer-statement': 'ap-ar-reports#laporan-mutasi-pelanggan',
     '/reports/budget-variance': 'budgets',
     '/reports/pivot-builder': 'custom-fields-pivot#pivot-builder',
+    '/reports/pivot-analytics': 'pivot-analytics',
     '/manufacturing/boms': 'manufacturing-mrp#bill-of-materials-bom-bertingkat',
     '/manufacturing/production-orders': 'manufacturing-mrp#perintah-produksi',
     '/manufacturing/mrp': 'manufacturing-mrp#perencana-mrp',
