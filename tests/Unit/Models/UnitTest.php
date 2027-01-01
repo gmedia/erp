@@ -21,5 +21,5 @@ test('factory creates a valid unit', function () {
 test('fillable attributes are defined correctly', function () {
     $fillable = (new Unit)->getFillable();
 
-    expect($fillable)->toBe(['name', 'symbol']);
+    expect($fillable)->toBe(['code', 'company_id', 'name', 'symbol']);
 });

@@ -5,6 +5,8 @@ import { memo, useMemo } from 'react';
 import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
 
 import { DraftPrefillBanner } from '@/components/assistant/DraftPrefillBanner';
+import { BudgetCommitmentBanner } from '@/components/budgets/BudgetCommitmentBanner';
+import { buildPurchaseRequestBudgetLines } from '@/components/budgets/budget-control-helpers';
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
@@ -207,6 +209,18 @@ export const PurchaseRequestForm = memo<PurchaseRequestFormProps>(
             name: 'items',
         });
         const watchedItems = form.watch('items');
+        const watchedRequestDate = form.watch('request_date');
+        const watchedBranchId = form.watch('branch_id');
+        const watchedDepartmentId = form.watch('department_id');
+        const watchedEstimatedAmount = form.watch('estimated_amount');
+        const budgetCheckLines = useMemo(
+            () =>
+                buildPurchaseRequestBudgetLines(
+                    watchedItems ?? [],
+                    watchedEstimatedAmount,
+                ),
+            [watchedItems, watchedEstimatedAmount],
+        );
         const {
             isItemDialogOpen,
             item: selectedItem,
@@ -254,6 +268,14 @@ export const PurchaseRequestForm = memo<PurchaseRequestFormProps>(
                         </AlertDescription>
                     </Alert>
                 )}
+                <BudgetCommitmentBanner
+                    enabled={open && !isLocked}
+                    date={watchedRequestDate}
+                    branchId={watchedBranchId}
+                    departmentId={watchedDepartmentId}
+                    excludePurchaseRequestId={activePurchaseRequest?.id ?? null}
+                    lines={budgetCheckLines}
+                />
                 <fieldset disabled={isLocked} className="contents">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <InputField

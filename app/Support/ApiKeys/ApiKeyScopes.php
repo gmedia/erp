@@ -21,6 +21,16 @@ final class ApiKeyScopes
 
     public const PROJECTS_READ = 'projects:read';
 
+    public const MCP_READ = 'mcp:read';
+
+    /**
+     * Scope tulis opt-in (Issue #2306). Kunci lama tetap baca-saja karena scope tidak diberikan
+     * otomatis; `*:read` tetap tidak pernah membuka method tulis (defense-in-depth middleware).
+     */
+    public const PRODUCTS_WRITE = 'products:write';
+
+    public const SALES_ORDERS_WRITE = 'sales_orders:write';
+
     /**
      * @var list<string>
      */
@@ -32,6 +42,9 @@ final class ApiKeyScopes
         self::SUBSCRIPTIONS_READ,
         self::MANUFACTURING_READ,
         self::PROJECTS_READ,
+        self::PRODUCTS_WRITE,
+        self::SALES_ORDERS_WRITE,
+        self::MCP_READ,
     ];
 
     /**

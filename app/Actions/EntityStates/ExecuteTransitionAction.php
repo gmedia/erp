@@ -7,6 +7,9 @@ use App\Models\Asset;
 use App\Models\PipelineEntityState;
 use App\Models\PipelineStateLog;
 use App\Models\PipelineTransition;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Services\Budget\BudgetCommitmentChecker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -75,6 +78,15 @@ class ExecuteTransitionAction
 
         return DB::transaction(function () use ($entityState, $transition, $entity, $comment, $metadata) {
             $fromStateId = $entityState->current_state_id;
+            $transition->loadMissing('toState');
+            $budgetWarnings = [];
+
+            if (
+                ($entity instanceof PurchaseRequest || $entity instanceof PurchaseOrder)
+                && $transition->toState->code === 'pending_approval'
+            ) {
+                $budgetWarnings = app(BudgetCommitmentChecker::class)->evaluateForDocument($entity)['warnings'];
+            }
 
             // 5. Update the entity state
             $entityState->update([
@@ -92,6 +104,9 @@ class ExecuteTransitionAction
             }
 
             $logMetadata = array_merge($metadata, ['action_results' => $actionResults]);
+            if ($budgetWarnings !== []) {
+                $logMetadata['budget_warnings'] = $budgetWarnings;
+            }
 
             // 7. Create State Log
             PipelineStateLog::create([

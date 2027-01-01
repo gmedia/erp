@@ -6,6 +6,7 @@ use App\Http\Middleware\CheckAnyPermission;
 use App\Http\Middleware\CheckEntityStatePermission;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\ContentSecurityPolicy;
+use App\Http\Middleware\EnsureExternalApiIdempotency;
 use App\Http\Middleware\EnsureIdempotentMutation;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\ResolveCompanyContext;
@@ -56,6 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'api.key' => AuthenticateScopedApiKey::class,
+            'external.idempotent' => EnsureExternalApiIdempotency::class,
             'biometric.device' => AuthenticateBiometricDevice::class,
             'idempotent' => EnsureIdempotentMutation::class,
             'permission' => CheckPermission::class,

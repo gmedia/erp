@@ -46,6 +46,7 @@ test('fillable attributes are defined correctly', function () {
     $fillable = (new Customer)->getFillable();
 
     expect($fillable)->toBe([
+        'code',
         'name',
         'email',
         'phone',

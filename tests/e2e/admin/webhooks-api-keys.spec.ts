@@ -30,6 +30,31 @@ interface OpenApiSpec {
 }
 
 const OPENAPI_SPEC_PATH = '/api/api-keys/openapi.json';
+const OPENAPI_HTTP_METHODS = [
+    'get',
+    'post',
+    'put',
+    'patch',
+    'delete',
+    'head',
+    'options',
+    'trace',
+] as const;
+
+/** Satu endpoint UI = satu operasi (method + path), bukan sekadar path. */
+function openApiEndpointKeys(spec: OpenApiSpec): string[] {
+    return Object.entries(spec.paths).flatMap(([path, item]) => {
+        if (typeof item !== 'object' || item === null) return [];
+
+        const operations = item as Record<string, unknown>;
+
+        return OPENAPI_HTTP_METHODS.filter(
+            (method) =>
+                typeof operations[method] === 'object' &&
+                operations[method] !== null,
+        ).map((method) => `${method}:${path}`);
+    });
+}
 
 /** ULID record yang dibuat per test (seed API maupun UI); dihapus di `afterEach`. */
 const createdKeyUlids = new Set<string>();
@@ -423,6 +448,15 @@ test.describe('Kunci API', () => {
         await openId(page, '/admin/api-keys');
         const spec = await apiGet<OpenApiSpec>(page, OPENAPI_SPEC_PATH);
         const paths = Object.keys(spec.paths);
+        const endpoints = openApiEndpointKeys(spec);
+
+        expect(endpoints).toEqual(
+            expect.arrayContaining([
+                'post:/products',
+                'patch:/products/{code}',
+                'post:/sales-orders',
+            ]),
+        );
 
         // Kontrak baru diminta saat tab dibuka, bukan saat halaman dimuat.
         expect(specRequests).toHaveLength(0);
@@ -438,14 +472,14 @@ test.describe('Kunci API', () => {
             `OpenAPI ${spec.openapi}`,
         );
         await expect(panel.getByTestId('openapi-endpoint-count')).toHaveText(
-            String(paths.length),
+            String(endpoints.length),
         );
         await expect(panel.getByTestId('openapi-endpoint')).toHaveCount(
-            paths.length,
+            endpoints.length,
         );
 
         // Endpoint pertama terbuka: parameter, field respons, dan contoh curl tanpa kunci asli.
-        const first = panel.locator(`[data-endpoint="get:${paths[0]}"]`);
+        const first = panel.locator(`[data-endpoint="${endpoints[0]}"]`);
         await expect(first.getByTestId('openapi-fields-table')).toBeVisible();
         await expect(first.getByTestId('openapi-endpoint-curl')).toContainText(
             'Authorization: Bearer <api_key>',
@@ -458,7 +492,7 @@ test.describe('Kunci API', () => {
         const matched = await panel.getByTestId('openapi-endpoint').count();
         expect(matched).toBeGreaterThan(0);
         await expect(panel.getByTestId('openapi-endpoint-count')).toHaveText(
-            `${matched} / ${paths.length}`,
+            `${matched} / ${endpoints.length}`,
         );
 
         await panel.getByTestId('openapi-search').fill('zzz-tidak-ada');
@@ -470,7 +504,7 @@ test.describe('Kunci API', () => {
             .getByRole('button', { name: 'Kosongkan pencarian' })
             .click();
         await expect(panel.getByTestId('openapi-endpoint')).toHaveCount(
-            paths.length,
+            endpoints.length,
         );
 
         const downloading = page.waitForEvent('download');

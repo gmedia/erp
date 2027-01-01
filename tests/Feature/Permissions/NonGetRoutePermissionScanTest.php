@@ -66,6 +66,12 @@ function nonGetPermissionExemptions(): array
         'POST api/uploads' => $ownUpload,
         'POST api/uploads/{upload}/complete' => $ownUpload,
         'PUT api/uploads/{upload}/chunks/{index}' => $ownUpload,
+        'POST api/external/v1/products' => 'API eksternal v1 (Issue #2306): diautentikasi API key terlingkup '
+            . 'middleware api.key:products:write (scope API key, bukan sesi/permission pengguna).',
+        'PATCH api/external/v1/products/{code}' => 'API eksternal v1 (Issue #2306): diautentikasi API key terlingkup '
+            . 'middleware api.key:products:write (scope API key, bukan sesi/permission pengguna).',
+        'POST api/external/v1/sales-orders' => 'API eksternal v1 (Issue #2306): diautentikasi API key terlingkup '
+            . 'middleware api.key:sales_orders:write (scope API key, bukan sesi/permission pengguna).',
         'POST api/pos/v1/auth/authorize' => 'Handshake PKCE login kasir POS; '
             . 'izin pos.operate dicek di PosPkceAuthController.',
         'POST api/pos/v1/auth/exchange' => 'Penukaran code_verifier PKCE S256 ke token Sanctum pos:operate.',
@@ -76,6 +82,9 @@ function nonGetPermissionExemptions(): array
         'POST api/biometric/attendance' => 'Ingest mesin absensi biometrik (ADMS/ZKTeco-class push); bukan user. '
             . 'Diautentikasi token perangkat (middleware biometric.device, hash SHA-256, hash_equals) yang terikat '
             . 'perusahaan perangkat, dan dibatasi limiter biometric-ingest. Tidak ada sesi user maupun izin modul.',
+        'POST api/mcp' => 'Endpoint MCP HTTP JSON-RPC 2.0 read-only opsional (opt-in MCP_ENABLED); '
+            . 'diautentikasi scoped API key (middleware api.key:mcp:read, SHA-256, hash_equals, CIDR, limiter per-key) '
+            . 'dan memverifikasi izin RBAC serta cakupan perusahaan/cabang pemilik kunci per pemanggilan tool.',
     ];
 }
 

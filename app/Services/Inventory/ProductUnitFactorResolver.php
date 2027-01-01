@@ -5,6 +5,7 @@ namespace App\Services\Inventory;
 use App\Models\Product;
 use App\Models\SalesOrderItem;
 use App\Models\SalesQuotationItem;
+use App\Support\Accounting\BcMath;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -79,6 +80,8 @@ class ProductUnitFactorResolver
 
     private function lineKey(?int $productId, ?int $unitId, int|float|string $unitPrice): string
     {
-        return implode(':', [(int) $productId, (int) $unitId, number_format((float) $unitPrice, 2, '.', '')]);
+        $normalized = BcMath::normalizeDecimalString($unitPrice) ?? '0';
+
+        return implode(':', [(int) $productId, (int) $unitId, bcadd($normalized, '0', 2)]);
     }
 }

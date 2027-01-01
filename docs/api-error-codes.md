@@ -79,15 +79,17 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `company.signature_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the signature image. Please upload it again. |
-| `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
-| `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
-| `api_key.expired` | 401 | `/api/external/v1/*` | This API key has expired. |
-| `api_key.company_inactive` | 401 | `/api/external/v1/*` | The company for this API key is not active. |
-| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
-| `api_key.insufficient_scope` | 403 | `/api/external/v1/*` | This API key does not have the scope required for this endpoint. |
-| `api_key.rate_limited` | 429 | `/api/external/v1/*` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
-| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (scope `*:read` dengan method selain GET/HEAD; header `Allow`) | This API key can only be used with read-only methods (GET, HEAD). |
+| `api_key.invalid` | 401 | `/api/external/v1/*`, `POST /api/mcp` | The API key is missing or invalid. |
+| `api_key.revoked` | 401 | `/api/external/v1/*`, `POST /api/mcp` | This API key has been revoked. |
+| `api_key.expired` | 401 | `/api/external/v1/*`, `POST /api/mcp` | This API key has expired. |
+| `api_key.company_inactive` | 401 | `/api/external/v1/*`, `POST /api/mcp` | The company for this API key is not active. |
+| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*`, `POST /api/mcp` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
+| `api_key.insufficient_scope` | 403 | `/api/external/v1/*`, `POST /api/mcp` | This API key does not have the scope required for this endpoint. |
+| `api_key.rate_limited` | 429 | `/api/external/v1/*`, `POST /api/mcp` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
+| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (GET/HEAD) dan `POST /api/mcp` (POST saja); header `Allow` | This API key can only be used with read-only methods (GET, HEAD). |
 | `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
+| `external_api.branch_forbidden` | 403 | `POST/PATCH /api/external/v1/products*`, `POST /api/external/v1/sales-orders` (API key terikat cabang lain) | This API key is not allowed to access the requested branch. |
+| `external_api.reference_not_found` | 404 | `POST /api/external/v1/sales-orders` (pelanggan/produk tidak ditemukan) | The referenced customer or product was not found. |
 | `webhook.url_invalid` | 422 | `POST/PUT /api/webhooks` | The webhook URL is not valid. |
 | `webhook.url_scheme_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman | The webhook URL must use https. |
 | `webhook.url_credentials_not_allowed` | 422 | `POST/PUT /api/webhooks` | The webhook URL must not contain a username or password. |
@@ -601,10 +603,13 @@ Hanya aktif bila klien mengirim header `Idempotency-Key` (ULID) dan route memaka
 |---|---|---|---|
 | `idempotency.invalid_key` | 422 | Route ber-middleware `idempotent` | The Idempotency-Key header must be a valid ULID. |
 | `idempotency.payload_mismatch` | 422 | Route ber-middleware `idempotent` | This Idempotency-Key was already used with a different request payload. |
-| `idempotency.in_progress` | 409 | Route ber-middleware `idempotent` | A request with this Idempotency-Key is still being processed. Try again shortly. |
+| `idempotency.in_progress` | 409 | Route ber-middleware `idempotent`; endpoint tulis `/api/external/v1/*` | A request with this Idempotency-Key is still being processed. Try again shortly. |
+| `idempotency.key_invalid` | 422 | Endpoint tulis `/api/external/v1/*` (header kosong / > 128 karakter / karakter kontrol) | The Idempotency-Key header must be between 1 and 128 characters and contain no control characters. |
+| `idempotency.key_required` | 422 | `POST /api/external/v1/products`, `POST /api/external/v1/sales-orders` (header hilang) | The Idempotency-Key header is required for this request. |
+| `idempotency.key_reused` | 409 | Endpoint tulis `/api/external/v1/*` (kunci sama, payload berbeda) | This Idempotency-Key was already used with a different request payload. |
 | `stale_record.conflict` | 409 | Route update yang menerima `expected_updated_at` (helper `StaleRecordGuard`) | This record was changed by someone else since you loaded it. Reload it and review your changes. |
 
-Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini). Mutasi Field Sales Visit (`POST/PATCH /api/field-sales/visits`, `POST /api/field-sales/visits/{visit}/photos`) juga memakai middleware `idempotent` (T5C2-PR2b, #1381).
+Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation` (route `idempotent`) dan `EnsureExternalApiIdempotency` (endpoint tulis API eksternal v1, Issue #2306); `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini). Mutasi Field Sales Visit (`POST/PATCH /api/field-sales/visits`, `POST /api/field-sales/visits/{visit}/photos`) juga memakai middleware `idempotent` (T5C2-PR2b, #1381).
 
 ## Penilaian kinerja & KPI (T6D-PR3, #1393)
 
@@ -1052,6 +1057,24 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
 
+## Kontrol anggaran pembelian (#2288)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `budget.exceeded` | 422 | `POST/PUT /api/purchase-requests`, `POST/PUT /api/purchase-orders`, `POST /api/entity-states/{purchase_request\|purchase_order}/{id}/transition`, `POST /api/my-approvals/{approvalRequest}/approve` (mode `block`) | This transaction exceeds the active budget by :exceeded (projected total :projected vs budget :budget). |
+
+Kunci pesan ada di `lang/{en,id}/budgets.json` (`budgets.error.*` dan `budgets.warning.*`).
+
+## Tiket Dukungan Pelanggan (#2291)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `support_ticket.only_open_deletable` | 422 | `DELETE /api/support-tickets/{supportTicket}` | Only open support tickets can be deleted. |
+| `support_ticket.invalid_transition` | 422 | `POST /api/support-tickets/{supportTicket}/transition` | Cannot transition support ticket from ":from" to ":to". |
+| `support_ticket.closed` | 422 | `PUT /api/support-tickets/{supportTicket}`, `POST /api/support-tickets/{supportTicket}/comments`, `POST /api/portal/v1/customer/support-tickets/{supportTicketUlid}/comments` | Closed support tickets cannot be modified or replied to. |
+
+Kunci pesan ada di `lang/{en,id}/support_tickets.json` (`support_ticket.error.*`).
+
 ## Purchase RFQ & perbandingan penawaran (#2300)
 
 | error_code | HTTP | Endpoint | Pesan (en) |
@@ -1089,3 +1112,68 @@ Kunci pesan ada di `lang/{en,id}/personal_data_incidents.json` (`personal_data_i
 | `asset_maintenance_schedule.asset_unavailable` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | The asset for this schedule is no longer available. |
 
 Jadwal perusahaan atau cabang lain dijawab 404. Rujukan `asset_id` atau `assigned_to_employee_id` milik perusahaan lain pada payload tulis dijawab 403 `company.scope_forbidden`. Kunci pesan ada di `lang/{en,id}/asset_maintenance_schedules.json` (`asset_maintenance_schedule.error.*`).
+
+## Promosi penjualan & kupon (#2302)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `sales_promotion.inactive` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion is inactive. |
+| `sales_promotion.not_started` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion has not started yet. |
+| `sales_promotion.expired` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion has expired. |
+| `sales_promotion.branch_mismatch` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion does not apply to this branch. |
+| `sales_promotion.usage_limit_reached` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion has reached its usage limit. |
+| `sales_promotion.customer_required` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | A customer is required to redeem this sales promotion. |
+| `sales_promotion.customer_limit_reached` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This customer has reached the redemption limit for this sales promotion. |
+| `sales_promotion.coupon_required` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | A coupon code is required for this sales promotion. |
+| `sales_promotion.coupon_invalid` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | The coupon code is not valid for this sales promotion. |
+| `sales_promotion.coupon_inactive` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This coupon is inactive. |
+| `sales_promotion.coupon_expired` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This coupon has expired. |
+| `sales_promotion.coupon_usage_limit_reached` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This coupon has reached its usage limit. |
+| `sales_promotion.not_applicable` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion does not apply to the selected items. |
+| `sales_promotion.min_subtotal_not_met` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | The subtotal does not meet the minimum requirement for this sales promotion. |
+
+Evaluasi promosi (`POST /api/sales-promotions/evaluate`) mengembalikan alasan penolakan pada `data.rejected[].reason` dengan nilai `inactive`, `not_started`, `expired`, `branch_mismatch`, `max_total_uses_reached`, `customer_required`, `max_uses_per_customer_reached`, `coupon_required`, `coupon_invalid`, `coupon_inactive`, `coupon_expired`, `coupon_usage_limit_reached`, `no_eligible_items`, `min_subtotal_not_met`, `no_discount`, `not_selected`, atau `subtotal_exhausted` (bukan error HTTP). Kunci pesan ada di `lang/{en,id}/sales_promotions.json`.
+
+## Blanket Purchase Agreements (#2304)
+
+Berlaku untuk `/api/blanket-agreements` dan aksi `activate`, `release`, `close`. Record perusahaan lain ditolak 403 `company.scope_forbidden` sebelum validasi; record cabang lain 404.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `blanket_agreement.not_draft` | 422 | `PUT`/`DELETE /api/blanket-agreements/{blanketAgreement}` | Only draft blanket agreements can be modified or deleted. |
+| `blanket_agreement.invalid_status` | 422 | `POST .../activate`, `POST .../release`, `POST .../close` | This action is not allowed for the current blanket agreement status. |
+| `blanket_agreement.no_items` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/activate` | A blanket agreement must have at least one item before it can be activated. |
+| `blanket_agreement.invalid_period` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/activate` (juga validasi `end_date`) | The agreement end date must be on or after the start date. |
+| `blanket_agreement.release_outside_period` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release date must be within the agreement start and end dates. |
+| `blanket_agreement.release_exceeds_item_qty` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release quantity exceeds the remaining contracted quantity. |
+| `blanket_agreement.release_exceeds_max_amount` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release total exceeds the remaining agreement max amount. |
+| `blanket_agreement.item_not_found` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The selected agreement item was not found on this blanket agreement. |
+| `blanket_agreement.invalid_quantity` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release quantity must be greater than zero. |
+
+Kunci pesan ada di `lang/{en,id}/blanket_agreements.json`.
+
+## Dokumen otomatis antar perusahaan (#2310)
+
+Berlaku untuk endpoint aturan pairing (`/api/intercompany-auto-doc-rules`), mirror dokumen, dan riwayat mirror
+(`/api/intercompany-auto-doc-links`). Rujukan cabang/gudang/pemasok/pelanggan perusahaan asing atau di luar sisi
+perusahaan aturan dijawab `403 company.scope_forbidden` sebelum validasi (anti-oracle).
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `intercompany_auto_doc.same_company` | 422 | `POST`/`PUT /api/intercompany-auto-doc-rules` | Buyer and seller company must be different. |
+| `intercompany_auto_doc.duplicate_pair` | 422 | `POST`/`PUT /api/intercompany-auto-doc-rules` | An auto-document rule for this buyer and seller pair already exists. |
+| `intercompany_auto_doc.rule_in_use` | 409 | `DELETE /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}` | This rule already has mirror history and cannot be deleted. |
+| `intercompany_auto_doc.rule_disabled` | 422 | `POST /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}/mirror-purchase-order`, `POST .../mirror-customer-invoice` | This pairing rule is disabled. Enable it before mirroring documents. |
+| `intercompany_auto_doc.auto_generate_so_disabled` | 422 | `POST /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}/mirror-purchase-order` | Purchase order to sales order mirroring is disabled on this pairing rule. |
+| `intercompany_auto_doc.auto_generate_bill_disabled` | 422 | `POST /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}/mirror-customer-invoice` | Customer invoice to supplier bill mirroring is disabled on this pairing rule. |
+| `intercompany_auto_doc.already_mirrored` | 409 | `POST .../mirror-purchase-order`, `POST .../mirror-customer-invoice` | This source document has already been mirrored. |
+| `intercompany_auto_doc.source_mismatch` | 422 | `POST .../mirror-purchase-order`, `POST .../mirror-customer-invoice` | The source document does not match the supplier or customer configured on this pairing rule. |
+| `intercompany_auto_doc.seller_branch_required` | 422 | `POST .../mirror-purchase-order` | Select a seller branch or create a branch for the seller company first. |
+| `intercompany_auto_doc.buyer_branch_required` | 422 | `POST .../mirror-customer-invoice` | Select a buyer branch or create a branch for the buyer company first. |
+
+Respons `409 intercompany_auto_doc.already_mirrored` menyertakan `meta.link` berisi `link_ulid`, `rule_ulid`,
+`source_type`, `source_ulid`, `source_number`, `target_type`, `target_ulid`, `target_number`, `target_status`, dan
+`generated_at` dari tautan yang sudah ada. Validasi ULID dokumen yang tidak ditemukan dijawab 422 biasa pada field
+`purchase_order_ulid`/`customer_invoice_ulid` tanpa `error_code`.
+
+Kunci pesan ada di `lang/{en,id}/intercompany_auto_docs.json`.

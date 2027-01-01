@@ -1,6 +1,9 @@
 {
     "idempotency.in_progress": "A request with this Idempotency-Key is still being processed. Try again shortly.",
     "idempotency.invalid_key": "The Idempotency-Key header must be a valid ULID.",
+    "idempotency.key_invalid": "The Idempotency-Key header must be between 1 and 128 characters and contain no control characters.",
+    "idempotency.key_required": "The Idempotency-Key header is required for this request.",
+    "idempotency.key_reused": "This Idempotency-Key was already used with a different request payload.",
     "idempotency.payload_mismatch": "This Idempotency-Key was already used with a different request payload.",
     "offline.blocked_online_only": "This action needs an internet connection. Connect and try again.",
     "offline.sync.conflict": "Conflict",
