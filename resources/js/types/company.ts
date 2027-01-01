@@ -2,6 +2,10 @@ export const CONSOLIDATION_METHODS = ['full', 'equity', 'none'] as const;
 
 export type ConsolidationMethod = (typeof CONSOLIDATION_METHODS)[number];
 
+export const BUDGET_CONTROL_MODES = ['off', 'warn', 'block'] as const;
+
+export type BudgetControlMode = (typeof BUDGET_CONTROL_MODES)[number];
+
 export interface CompanyRef {
     id: number;
     ulid?: string;
@@ -39,6 +43,7 @@ export interface Company {
     is_default: boolean;
     is_active: boolean;
     portal_enabled: boolean;
+    budget_control_mode: BudgetControlMode;
     branches_count?: number;
     subsidiaries_count?: number;
     created_at: string | null;
@@ -60,6 +65,7 @@ export interface CompanyPayload {
     acquisition_exchange_rate: string | null;
     is_active: boolean;
     portal_enabled: boolean;
+    budget_control_mode: BudgetControlMode;
     logo_upload_id?: string;
     address: string | null;
     phone: string | null;

@@ -1,5 +1,6 @@
 import { type BadgeVariant } from '@/components/ui/badge';
 import {
+    type BudgetControlMode,
     type Company,
     type CompanyPayload,
     type ConsolidationMethod,
@@ -20,6 +21,12 @@ export const CONSOLIDATION_VARIANT: Record<ConsolidationMethod, BadgeVariant> =
         equity: 'info',
         none: 'neutral',
     };
+
+export const BUDGET_CONTROL_VARIANT: Record<BudgetControlMode, BadgeVariant> = {
+    off: 'neutral',
+    warn: 'warning',
+    block: 'destructive-soft',
+};
 
 export function companyOptionLabel(item: {
     code: string;
@@ -49,6 +56,7 @@ export function getCompanyFormDefaults(
         acquisition_exchange_rate: entity?.acquisition_exchange_rate ?? '',
         is_active: entity?.is_active ?? true,
         portal_enabled: entity?.portal_enabled ?? false,
+        budget_control_mode: entity?.budget_control_mode ?? 'off',
         // Logo lama tidak dikirim ulang: token baru hanya bila pengguna mengunggah berkas.
         logo_upload_id: '',
         address: entity?.address ?? '',
@@ -93,6 +101,7 @@ export function toCompanyPayload(data: CompanyFormData): CompanyPayload {
         acquisition_exchange_rate: orNull(data.acquisition_exchange_rate),
         is_active: data.is_active,
         portal_enabled: data.portal_enabled,
+        budget_control_mode: data.budget_control_mode,
         ...(data.logo_upload_id === ''
             ? {}
             : { logo_upload_id: data.logo_upload_id }),

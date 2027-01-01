@@ -25,6 +25,16 @@
     "form_fields.companies.clear_pdf_signature": "Remove the current signature",
     "page.companies.signature_attached": "Attached",
     "page.companies.signature_missing": "Not attached",
+    "form_fields.companies.section_budget_control": "Purchasing budget control",
+    "form_fields.companies.budget_control_mode": "Budget control mode",
+    "form_fields.companies.budget_control_mode_hint": "Checks active budgets when creating, updating, submitting, or approving purchase requests and purchase orders.",
+    "form_fields.companies.budget_control_off": "Off (no budget check)",
+    "form_fields.companies.budget_control_warn": "Warn only (allow with warning)",
+    "form_fields.companies.budget_control_block": "Block (reject when over budget)",
+    "page.companies.budget_control_mode": "Budget control",
+    "page.companies.budget_control_off": "Off",
+    "page.companies.budget_control_warn": "Warn",
+    "page.companies.budget_control_block": "Block",
     "validation.company.email_format": "Enter a valid email address.",
     "validation.company.website_format": "Enter a valid website, for example www.example.com."
 }

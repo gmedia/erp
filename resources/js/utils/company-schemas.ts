@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CONSOLIDATION_METHODS } from '@/types/company';
+import { BUDGET_CONTROL_MODES, CONSOLIDATION_METHODS } from '@/types/company';
 
 /** Dicetak sebagai teks di kop PDF, jadi skema `http(s)://` opsional. */
 const WEBSITE_PATTERN =
@@ -48,6 +48,7 @@ export const companyFormSchema = z.object({
         }),
     is_active: z.boolean(),
     portal_enabled: z.boolean(),
+    budget_control_mode: z.enum(BUDGET_CONTROL_MODES),
     logo_upload_id: z.string(),
     address: z.string().trim().max(1000),
     phone: z.string().trim().max(50),

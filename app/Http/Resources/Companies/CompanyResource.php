@@ -56,6 +56,7 @@ class CompanyResource extends JsonResource
             'is_default' => $this->is_default,
             'is_active' => $this->is_active,
             'portal_enabled' => (bool) $this->portal_enabled,
+            'budget_control_mode' => $this->budget_control_mode ?? Company::BUDGET_CONTROL_OFF,
             'branches_count' => $this->whenCounted('branches'),
             'subsidiaries_count' => $this->whenCounted('subsidiaries'),
             'created_at' => $this->created_at?->toIso8601String(),

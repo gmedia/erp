@@ -9,6 +9,9 @@ use App\Models\ApprovalAuditLog;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
 use App\Models\PettyCashTransaction;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Services\Budget\BudgetCommitmentChecker;
 use Illuminate\Support\Facades\DB;
 
 class ApproveApprovalRequestAction
@@ -52,10 +55,19 @@ class ApproveApprovalRequestAction
                 return;
             }
 
+            $approvable = $approvalRequest->approvable;
+            $budgetWarnings = [];
+
+            if ($approvable instanceof PurchaseRequest || $approvable instanceof PurchaseOrder) {
+                $budgetWarnings = app(BudgetCommitmentChecker::class)->evaluateForDocument($approvable)['warnings'];
+            }
+
             $approvalRequest->update([
                 'status' => 'approved',
                 'completed_at' => now(),
             ]);
+
+            $completedMetadata = $budgetWarnings !== [] ? ['budget_warnings' => $budgetWarnings] : [];
 
             ApprovalAuditLog::create([
                 'approval_request_id' => $approvalRequest->id,
@@ -63,7 +75,7 @@ class ApproveApprovalRequestAction
                 'approvable_id' => $approvalRequest->approvable_id,
                 'event' => 'completed',
                 'actor_user_id' => $userId,
-                'metadata' => json_encode([]),
+                'metadata' => json_encode($completedMetadata),
             ]);
 
             DB::afterCommit(fn () => ApprovalRequestApproved::dispatch($approvalRequest, $userId, true));

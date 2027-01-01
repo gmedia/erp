@@ -9,6 +9,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { formatDate } from '@/lib/utils';
 import { type Company } from '@/types/company';
 import {
+    BUDGET_CONTROL_VARIANT,
     CONSOLIDATION_VARIANT,
     companyOptionLabel,
     formatOwnership,
@@ -105,6 +106,22 @@ export const CompanyViewDialog = memo<CompanyViewDialogProps>(
                                 ? 'status_active'
                                 : 'status_inactive',
                         )}
+                    />
+                    <ViewField
+                        label={page('budget_control_mode')}
+                        value={
+                            <Badge
+                                variant={
+                                    BUDGET_CONTROL_VARIANT[
+                                        item.budget_control_mode ?? 'off'
+                                    ]
+                                }
+                            >
+                                {page(
+                                    `budget_control_${item.budget_control_mode ?? 'off'}`,
+                                )}
+                            </Badge>
+                        }
                     />
                     <ViewField label={field('address')} value={item.address} />
                     <ViewField label={field('phone')} value={item.phone} />

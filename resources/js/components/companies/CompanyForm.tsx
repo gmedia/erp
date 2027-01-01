@@ -17,7 +17,11 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { type ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import { usePermissions } from '@/hooks/usePermissions';
-import { CONSOLIDATION_METHODS, type Company } from '@/types/company';
+import {
+    BUDGET_CONTROL_MODES,
+    CONSOLIDATION_METHODS,
+    type Company,
+} from '@/types/company';
 import {
     companyFormSchema,
     type CompanyFormData,
@@ -214,6 +218,13 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
             fallback: method,
         },
     }));
+    const budgetControlOptions = BUDGET_CONTROL_MODES.map((mode) => ({
+        value: mode,
+        label: {
+            key: `${FP}.budget_control_${mode}`,
+            fallback: mode,
+        },
+    }));
 
     return (
         <>
@@ -341,6 +352,19 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
                     'portal_enabled',
                     'Enable customer and supplier portal',
                 )}
+            />
+            <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-foreground">
+                    {t(`${FP}.section_budget_control`)}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                    {t(`${FP}.budget_control_mode_hint`)}
+                </p>
+            </div>
+            <SelectField
+                name="budget_control_mode"
+                label={label('budget_control_mode', 'Budget control mode')}
+                options={budgetControlOptions}
             />
             <ImageUploadField
                 name="logo_upload_id"

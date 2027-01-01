@@ -1049,3 +1049,11 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 | `sales_backorder.delivery_exceeds_available` | 422 | `POST /api/delivery-orders/{delivery_order}/dispatch`, `POST /api/warehouse-pick-waves` (baris pesanan yang stoknya kurang) | Only :available of :product can be sent for now. Reduce the quantity or wait for more stock. |
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
+
+## Kontrol anggaran pembelian (#2288)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `budget.exceeded` | 422 | `POST/PUT /api/purchase-requests`, `POST/PUT /api/purchase-orders`, `POST /api/entity-states/{purchase_request\|purchase_order}/{id}/transition`, `POST /api/my-approvals/{approvalRequest}/approve` (mode `block`) | This transaction exceeds the active budget by :exceeded (projected total :projected vs budget :budget). |
+
+Kunci pesan ada di `lang/{en,id}/budgets.json` (`budgets.error.*` dan `budgets.warning.*`).

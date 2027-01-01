@@ -25,6 +25,16 @@
     "form_fields.companies.clear_pdf_signature": "Hapus tanda tangan saat ini",
     "page.companies.signature_attached": "Terpasang",
     "page.companies.signature_missing": "Belum ada",
+    "form_fields.companies.section_budget_control": "Kontrol anggaran pembelian",
+    "form_fields.companies.budget_control_mode": "Mode kontrol anggaran",
+    "form_fields.companies.budget_control_mode_hint": "Memeriksa anggaran aktif saat membuat, mengubah, mengajukan, atau menyetujui permintaan dan pesanan pembelian.",
+    "form_fields.companies.budget_control_off": "Nonaktif (tanpa pemeriksaan)",
+    "form_fields.companies.budget_control_warn": "Peringatan saja (izinkan dengan peringatan)",
+    "form_fields.companies.budget_control_block": "Blokir (tolak jika melebihi anggaran)",
+    "page.companies.budget_control_mode": "Kontrol anggaran",
+    "page.companies.budget_control_off": "Nonaktif",
+    "page.companies.budget_control_warn": "Peringatan",
+    "page.companies.budget_control_block": "Blokir",
     "validation.company.email_format": "Masukkan alamat email yang valid.",
     "validation.company.website_format": "Masukkan situs web yang valid, misalnya www.example.com."
 }

@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { memo, useMemo } from 'react';
 import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
 
+import { BudgetCommitmentBanner } from '@/components/budgets/BudgetCommitmentBanner';
+import { buildPurchaseOrderBudgetLines } from '@/components/budgets/budget-control-helpers';
 import AsyncSelectField from '@/components/common/AsyncSelectField';
 import { DatePickerField } from '@/components/common/DatePickerField';
 import EntityForm from '@/components/common/EntityForm';
@@ -187,7 +189,12 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
             name: 'items',
         });
         const watchedItems = form.watch('items');
+        const watchedOrderDate = form.watch('order_date');
         const selectedCurrency = form.watch('currency');
+        const budgetCheckLines = useMemo(
+            () => buildPurchaseOrderBudgetLines(watchedItems ?? []),
+            [watchedItems],
+        );
         const tr = (key: string, fallback: string) => {
             const translated = t(key);
             return translated === key ? fallback : translated;
@@ -273,6 +280,12 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
                         </AlertDescription>
                     </Alert>
                 )}
+                <BudgetCommitmentBanner
+                    enabled={open && !isLocked}
+                    date={watchedOrderDate}
+                    excludePurchaseOrderId={activePurchaseOrder?.id ?? null}
+                    lines={budgetCheckLines}
+                />
                 <fieldset disabled={isLocked} className="contents">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <InputField

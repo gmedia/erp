@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyBudgetWarnings } from '@/components/budgets/BudgetCommitmentBanner';
 import { useOptionalTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { handleApiError, type ApiError } from '@/utils/errorHandling';
@@ -51,11 +52,12 @@ export function useCrudMutations<Entity, FormData>({
             const response = await axios.post(endpoint, data);
             return response.data;
         },
-        onSuccess: () => {
+        onSuccess: (responseData) => {
             void queryClient.invalidateQueries({ queryKey });
             toast.success(
                 tToast('created', `${entityName} created successfully`),
             );
+            notifyBudgetWarnings(responseData);
             onSuccess?.();
         },
         onError: (error) => {
@@ -83,11 +85,12 @@ export function useCrudMutations<Entity, FormData>({
             const response = await axios.put(`${endpoint}/${id}`, data);
             return response.data;
         },
-        onSuccess: () => {
+        onSuccess: (responseData) => {
             void queryClient.invalidateQueries({ queryKey });
             toast.success(
                 tToast('updated', `${entityName} updated successfully`),
             );
+            notifyBudgetWarnings(responseData);
             onSuccess?.();
         },
         onError: (error) => {
