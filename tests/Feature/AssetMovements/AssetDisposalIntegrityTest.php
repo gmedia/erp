@@ -11,6 +11,7 @@ use App\Models\CoaVersion;
 use App\Models\FiscalYear;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -19,6 +20,10 @@ use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('asset-movements');
+
+// Payload/pelepasan memakai now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-06-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 beforeEach(function () {
     // Pelepasan dijurnal (#442): butuh COA aktif dan akun rugi pelepasan yang sudah diatur.

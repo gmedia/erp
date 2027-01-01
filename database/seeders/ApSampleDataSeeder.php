@@ -5,11 +5,13 @@ namespace Database\Seeders;
 use App\Actions\AccountingPosting\PostApPaymentJournalAction;
 use App\Actions\AccountingPosting\PostSupplierBillJournalAction;
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
+use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\Account;
 use App\Models\ApPayment;
 use App\Models\ApPaymentAllocation;
 use App\Models\Branch;
 use App\Models\Department;
+use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
@@ -21,6 +23,8 @@ use App\Models\SupplierBillItem;
 use App\Models\User;
 use App\Support\Demo\DemoCalendar;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class ApSampleDataSeeder extends Seeder
 {
@@ -51,22 +55,9 @@ class ApSampleDataSeeder extends Seeder
 
         // Hanya akun dari COA version aktif FY berjalan: akun COA archived tidak boleh dipakai posting.
         $activeCoaVersionId = DemoCalendar::currentCoaVersionId();
-
-        $expenseAccounts = Account::query()
-            ->where('coa_version_id', $activeCoaVersionId)
-            ->where('type', 'expense')
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->take(3)
-            ->get();
-
-        $assetAccounts = Account::query()
-            ->where('coa_version_id', $activeCoaVersionId)
-            ->where('type', 'asset')
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->take(2)
-            ->get();
+        $defaultAccounts = $activeCoaVersionId !== null
+            ? $this->accountsForCoaVersion($activeCoaVersionId)
+            : ['expense' => collect(), 'asset' => collect()];
 
         $purchaseOrders = PurchaseOrder::query()->take(2)->get();
         $goodsReceipts = GoodsReceipt::query()->take(2)->get();
@@ -74,11 +65,11 @@ class ApSampleDataSeeder extends Seeder
         $supplierBills = $this->seedSupplierBills(
             $adminUserId,
             $branchId,
-            $fiscalYear->id,
+            $fiscalYear,
             $suppliers,
             $products,
-            $expenseAccounts,
-            $assetAccounts,
+            $defaultAccounts['expense'],
+            $defaultAccounts['asset'],
             $purchaseOrders,
             $goodsReceipts
         );
@@ -86,10 +77,55 @@ class ApSampleDataSeeder extends Seeder
         $this->seedApPayments(
             $adminUserId,
             $branchId,
-            $fiscalYear->id,
+            $fiscalYear,
             $suppliers,
             $supplierBills
         );
+    }
+
+    /**
+     * @return array{expense: Collection<int, Account>, asset: Collection<int, Account>}
+     */
+    private function accountsForCoaVersion(int $coaVersionId): array
+    {
+        return [
+            'expense' => Account::query()
+                ->where('coa_version_id', $coaVersionId)
+                ->where('type', 'expense')
+                ->where('is_active', true)
+                ->whereDoesntHave('children')
+                ->take(3)
+                ->get(),
+            'asset' => Account::query()
+                ->where('coa_version_id', $coaVersionId)
+                ->where('type', 'asset')
+                ->where('is_active', true)
+                ->whereDoesntHave('children')
+                ->take(2)
+                ->get(),
+        ];
+    }
+
+    private function fiscalYearFor(string $date, FiscalYear $fallback): FiscalYear
+    {
+        return FiscalYear::query()
+            ->where('start_date', '<=', $date)
+            ->where('end_date', '>=', $date)
+            ->first() ?? $fallback;
+    }
+
+    /**
+     * @return array{expense: Collection<int, Account>, asset: Collection<int, Account>}
+     */
+    private function accountsForDate(string $date, Collection $fallbackExpense, Collection $fallbackAsset): array
+    {
+        $coaVersionId = app(ResolveControlAccountAction::class)->resolveVersion($date)->id;
+        $accounts = $this->accountsForCoaVersion($coaVersionId);
+
+        return [
+            'expense' => $accounts['expense']->isNotEmpty() ? $accounts['expense'] : $fallbackExpense,
+            'asset' => $accounts['asset']->isNotEmpty() ? $accounts['asset'] : $fallbackAsset,
+        ];
     }
 
     /**
@@ -112,7 +148,7 @@ class ApSampleDataSeeder extends Seeder
     private function seedSupplierBills(
         int $adminUserId,
         int $branchId,
-        int $fiscalYearId,
+        FiscalYear $defaultFiscalYear,
         $suppliers,
         $products,
         $expenseAccounts,
@@ -216,10 +252,13 @@ class ApSampleDataSeeder extends Seeder
             // tetap setelah tanggal dokumen (W5-20).
             $billDate = now()->subDays($definition['bill_date_days_ago']);
             $dueDate = $billDate->copy()->addDays($definition['due_date_offset']);
+            $billDateString = $billDate->toDateString();
+            $billFiscalYear = $this->fiscalYearFor($billDateString, $defaultFiscalYear);
+            $dateAccounts = $this->accountsForDate($billDateString, $expenseAccounts, $assetAccounts);
 
             // Total dokumen diturunkan dari item (sumber jurnal AP), bukan rasio tetap,
             // agar Σ line_total = grand_total dan GL 21100 = subledger.
-            $items = $this->billItemDefinitions($products, $expenseAccounts, $assetAccounts, $definition['item_count'], $index);
+            $items = $this->billItemDefinitions($products, $dateAccounts['expense'], $dateAccounts['asset'], $definition['item_count'], $index);
             $subtotal = array_sum(array_column($items, 'base'));
             $discountAmount = array_sum(array_column($items, 'discount'));
             $taxAmount = array_sum(array_column($items, 'tax'));
@@ -234,7 +273,7 @@ class ApSampleDataSeeder extends Seeder
                     'department_id' => $index % 4 === 3 || $expenseDepartmentIds === []
                         ? null
                         : $expenseDepartmentIds[intdiv($index, 2) % count($expenseDepartmentIds)],
-                    'fiscal_year_id' => $fiscalYearId,
+                    'fiscal_year_id' => $billFiscalYear->id,
                     'purchase_order_id' => $purchaseOrder?->id,
                     'goods_receipt_id' => $goodsReceipt?->id,
                     'supplier_invoice_number' => 'INV-' . now()->format('Ymd') . '-' . ($index + 1000),
@@ -340,7 +379,7 @@ class ApSampleDataSeeder extends Seeder
     private function seedApPayments(
         int $adminUserId,
         int $branchId,
-        int $fiscalYearId,
+        FiscalYear $defaultFiscalYear,
         $suppliers,
         array $supplierBills
     ): void {
@@ -391,16 +430,18 @@ class ApSampleDataSeeder extends Seeder
                 ? $suppliers->firstWhere('id', $allocatedBill->supplier_id)
                 : $suppliers[$definition['supplier_index'] % $suppliers->count()];
             $paymentDate = now()->subDays(30 - $index);
+            $paymentDateString = $paymentDate->toDateString();
+            $paymentFiscalYear = $this->fiscalYearFor($paymentDateString, $defaultFiscalYear);
             // Akun bank (11110) dari COA yang berlaku pada tanggal pembayaran (#571).
             $bankAccount = app(ResolveControlAccountAction::class)
-                ->execute('11110', $paymentDate->toDateString());
+                ->execute('11110', $paymentDateString);
 
             $apPayment = ApPayment::updateOrCreate(
                 ['payment_number' => $definition['number']],
                 [
                     'supplier_id' => $supplier->id,
                     'branch_id' => $branchId,
-                    'fiscal_year_id' => $fiscalYearId,
+                    'fiscal_year_id' => $paymentFiscalYear->id,
                     'payment_date' => $paymentDate->toDateString(),
                     'payment_method' => 'bank_transfer',
                     'bank_account_id' => $bankAccount->id,
@@ -472,30 +513,41 @@ class ApSampleDataSeeder extends Seeder
             }
         }
 
-        $this->postConfirmedJournals($fiscalYearId);
+        $this->postConfirmedJournals();
     }
 
     /**
      * Posting jurnal AP lewat action aplikasi (sama dengan controller saat confirm).
-     * Idempoten: action mengembalikan jurnal yang sudah ada bila `journal_entry_id` terisi.
+     * Idempoten: dokumen pada periode yang sudah ditutup/dikunci tidak dilepas maupun diposting ulang.
      */
-    private function postConfirmedJournals(int $fiscalYearId): void
+    private function postConfirmedJournals(): void
     {
         $postBill = app(PostSupplierBillJournalAction::class);
         $postPayment = app(PostApPaymentJournalAction::class);
+        $periodGuard = app(AssertPeriodOpenForPostingAction::class);
 
-        // Jurnal demo AP dibuat ulang setiap run agar nilainya mengikuti dokumen terbaru.
-        // Hanya bill/payment demo (nomor dari seeder ini) yang jurnalnya dilepas dan
-        // diposting ulang; jurnal dokumen buatan pengguna tidak disentuh (issue #357).
-        // Action mengembalikan jurnal lama bila journal_entry_id masih terisi, jadi harus dilepas dulu.
-        $billIds = SupplierBill::query()
-            ->where('fiscal_year_id', $fiscalYearId)
+        $unlockedBills = SupplierBill::query()
             ->where('bill_number', 'like', self::BILL_DEMO)
-            ->pluck('id');
-        $paymentIds = ApPayment::query()
-            ->where('fiscal_year_id', $fiscalYearId)
+            ->get()
+            ->reject(fn (SupplierBill $bill): bool => $periodGuard->isLocked(
+                (int) $bill->fiscal_year_id,
+                Carbon::parse($bill->bill_date)->startOfDay(),
+                $bill->branch?->company_id,
+                $bill->branch_id,
+            ));
+
+        $unlockedPayments = ApPayment::query()
             ->where('payment_number', 'like', self::PAYMENT_DEMO)
-            ->pluck('id');
+            ->get()
+            ->reject(fn (ApPayment $payment): bool => $periodGuard->isLocked(
+                (int) $payment->fiscal_year_id,
+                Carbon::parse($payment->payment_date)->startOfDay(),
+                $payment->branch?->company_id,
+                $payment->branch_id,
+            ));
+
+        $billIds = $unlockedBills->pluck('id');
+        $paymentIds = $unlockedPayments->pluck('id');
 
         // Termasuk prefix APP- dari seeder lama yang memposting kas tulis-tangan (sudah dihapus).
         $staleEntryIds = JournalEntry::query()
@@ -513,16 +565,14 @@ class ApSampleDataSeeder extends Seeder
         }
 
         SupplierBill::query()
-            ->where('fiscal_year_id', $fiscalYearId)
-            ->where('bill_number', 'like', self::BILL_DEMO)
+            ->whereIn('id', $billIds)
             ->whereIn('status', PostSupplierBillJournalAction::POSTABLE_STATUSES)
             ->orderBy('bill_number')
             ->get()
             ->each(fn (SupplierBill $bill) => $postBill->execute($bill->refresh()));
 
         ApPayment::query()
-            ->where('fiscal_year_id', $fiscalYearId)
-            ->where('payment_number', 'like', self::PAYMENT_DEMO)
+            ->whereIn('id', $paymentIds)
             ->where('status', 'confirmed')
             ->orderBy('payment_number')
             ->get()

@@ -8,12 +8,17 @@ use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\FiscalYear;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('ar-receipts');
+
+// Pembatalan memposting jurnal pembalik bertanggal now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-03-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 beforeEach(function () {
     $user = createTestUserWithPermissions([

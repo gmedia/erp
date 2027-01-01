@@ -31,6 +31,11 @@ use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('sales-returns');
 
+// Pembatalan retur memposting jurnal/movement pada Carbon::now(); patok ke 2026 agar
+// tetap berada di FY 2026 yang dibuat helper tes.
+beforeEach(fn () => Carbon::setTestNow('2026-01-25 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
+
 /**
  * Setiap tes membuat datanya sendiri (mandiri): tahun fiskal, COA, produk, gudang, SO, dan DO.
  * Nama helper diberi awalan `sr` agar tidak bentrok dengan helper tes modul lain (Pest memuat global).
