@@ -10,6 +10,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
+| [mcp-server.md](./mcp-server.md) | Server MCP HTTP JSON-RPC 2.0 read-only opt-in (`POST /api/mcp`, scope `mcp:read`) |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
 | [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.9.9`, `main @ a024f589c`: `162` route API, `208` menu, `640` izin, `97` panduan, `291` model, `398` migrasi [`0` baru vs `v3.9.8`], `140` seeder, `306` tabel, `1.301` test [`1.309` berkas PHP], `41` unit test frontend, `342` spec E2E aktif, `6` contoh resmi DJP untuk Coretax, `3` skenario `k6`) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |

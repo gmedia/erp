@@ -51,6 +51,14 @@ Route::prefix('external/v1')
         require __DIR__ . '/api/external-v1.php';
     });
 
+// === MCP SERVER (opt-in read-only JSON-RPC 2.0, #2295) ===
+// Limiter per-key (Valkey) di middleware `api.key` adalah satu-satunya pembatas laju: `throttle:api`
+// dikecualikan. Konteks perusahaan diisi dari API key, bukan dari user Sanctum.
+Route::withoutMiddleware([ThrottleRequests::class . ':api', ResolveCompanyContext::class])
+    ->group(function () {
+        require __DIR__ . '/api/mcp.php';
+    });
+
 // === WEBHOOK PAYMENT GATEWAY (publik, T5B-PG-PR5 #1210) ===
 // Tanpa sesi/auth: `company_id` hanya diturunkan dari PaymentGatewayConfig ber-ULID. Dibatasi limiter
 // `payment-webhooks` (120/menit per IP + ULID), bukan `throttle:api`; tanpa ResolveCompanyContext.
@@ -109,6 +117,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
         'pos-v1.php',
         'portal.php',
         'external-v1.php',
+        'mcp.php',
         'omnichannel-webhooks.php',
         'marketplace-webhooks.php',
         'snap-bi-webhooks.php',
