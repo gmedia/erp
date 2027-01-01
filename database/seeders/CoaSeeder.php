@@ -127,7 +127,7 @@ class CoaSeeder extends Seeder
         // Akun uang muka pelanggan (21320), liabilitas kontrak PSAK 115 (#2096).
         $this->ensureCustomerDownPaymentAccount($coaVersion2026->id);
 
-        // Akun sewa PSAK 73 / IFRS 16: aset hak-guna, akumulasi penyusutan, dan liabilitas sewa.
+        // Akun sewa PSAK 116 / IFRS 16: aset hak-guna, akumulasi penyusutan, dan liabilitas sewa.
         $this->ensureLeaseAccounts($coaVersion2026->id);
 
         // Fetch account maps from database for reliability
@@ -303,7 +303,7 @@ class CoaSeeder extends Seeder
     }
 
     /**
-     * Akun Proyek (T4C-PR1, #1073): 11410 aset kontrak PSAK 72 (di bawah 11000), 41300 pendapatan jasa proyek
+     * Akun Proyek (T4C-PR1, #1073): 11410 aset kontrak PSAK 115 (di bawah 11000), 41300 pendapatan jasa proyek
      * (di bawah 40000), 51300 biaya langsung proyek (di bawah 50000). Bukan di bawah akun leaf (41000/51000/52000).
      * Idempoten. Setting `project_*` hanya diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
      */
@@ -558,7 +558,7 @@ class CoaSeeder extends Seeder
     }
 
     /**
-     * Akun sewa PSAK 73 / IFRS 16: aset hak-guna (12500) dan akumulasi penyusutannya (12510)
+     * Akun sewa PSAK 116 / IFRS 16: aset hak-guna (12500) dan akumulasi penyusutannya (12510)
      * di bawah Non-Current Assets (12000), serta liabilitas sewa (22500) di bawah Current
      * Liabilities (21000). Keduanya non-kas (is_cash_flow = false). Idempoten.
      */

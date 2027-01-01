@@ -262,7 +262,7 @@ class DatabaseSeeder extends Seeder
             CashAdvanceExpenseClaimDemoSeeder::class,
             PettyCashTransactionDemoSeeder::class,
             LandedCostDemoSeeder::class,
-            // Proyek, WBS, timesheet, penagihan, dan pengakuan pendapatan PSAK 72 (T4C-PR6, #1120).
+            // Proyek, WBS, timesheet, penagihan, dan pengakuan pendapatan PSAK 115 (T4C-PR6, #1120).
             ProjectDemoSeeder::class,
             // Langganan berulang: paket, siklus hidup, dan catatan penagihan (T4A-PR4, #1112).
             SubscriptionDemoSeeder::class,

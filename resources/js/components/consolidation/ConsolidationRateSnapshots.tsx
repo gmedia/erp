@@ -25,7 +25,7 @@ interface ConsolidationRateSnapshotsProps {
 
 const NUMERIC = 'text-right tabular-nums whitespace-nowrap';
 
-/** Viewer snapshot kurs imutabel per entitas (PSAK 10): hanya baca, tidak pernah dihitung ulang. */
+/** Viewer snapshot kurs imutabel per entitas (PSAK 221): hanya baca, tidak pernah dihitung ulang. */
 export function ConsolidationRateSnapshots({
     snapshots,
 }: Readonly<ConsolidationRateSnapshotsProps>) {
