@@ -589,9 +589,11 @@ class CoaSeeder extends Seeder
     }
 
     /**
-     * Akun sewa PSAK 73 / IFRS 16: aset hak-guna (12500) dan akumulasi penyusutannya (12510)
-     * di bawah Non-Current Assets (12000), serta liabilitas sewa (22500) di bawah Current
-     * Liabilities (21000). Keduanya non-kas (is_cash_flow = false). Idempoten.
+     * Akun sewa PSAK 73 / IFRS 16 lengkap (8 akun) agar COA setiap versi siap dipakai
+     * jurnal sewa tanpa menunggu seeder demo: aset hak-guna (12500) dan akumulasi
+     * penyusutannya (12510), liabilitas sewa (22500), kliring pembayaran/utang sewa
+     * (21450), provisi restorasi (21460), beban bunga (52300), beban penyusutan (52310),
+     * dan beban sewa fiskal (52320). Semua non-kas (is_cash_flow = false). Idempoten.
      */
     private function ensureLeaseAccounts(int $coaVersionId): void
     {
@@ -622,6 +624,53 @@ class CoaSeeder extends Seeder
             'sub_type' => 'current_liability',
             'normal_balance' => 'credit',
             'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $this->firstOrCreateAccount($coaVersionId, '21000', [
+            'code' => '21450',
+            'name' => 'Lease Payment Clearing / Accrued Rent',
+            'type' => 'liability',
+            'sub_type' => 'current_liability',
+            'normal_balance' => 'credit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $this->firstOrCreateAccount($coaVersionId, '21000', [
+            'code' => '21460',
+            'name' => 'Lease Restoration Provision',
+            'type' => 'liability',
+            'sub_type' => 'current_liability',
+            'normal_balance' => 'credit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $this->firstOrCreateAccount($coaVersionId, '50000', [
+            'code' => '52300',
+            'name' => 'Lease Interest Expense',
+            'type' => 'expense',
+            'normal_balance' => 'debit',
+            'level' => 2,
+            'is_cash_flow' => false,
+        ]);
+
+        $this->firstOrCreateAccount($coaVersionId, '50000', [
+            'code' => '52310',
+            'name' => 'Right-of-Use Depreciation Expense',
+            'type' => 'expense',
+            'normal_balance' => 'debit',
+            'level' => 2,
+            'is_cash_flow' => false,
+        ]);
+
+        $this->firstOrCreateAccount($coaVersionId, '50000', [
+            'code' => '52320',
+            'name' => 'Lease Rent Expense',
+            'type' => 'expense',
+            'normal_balance' => 'debit',
+            'level' => 2,
             'is_cash_flow' => false,
         ]);
     }

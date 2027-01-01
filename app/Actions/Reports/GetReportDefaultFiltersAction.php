@@ -42,6 +42,7 @@ class GetReportDefaultFiltersAction
     {
         $fiscalYears = FiscalYear::query()->orderByDesc('start_date')->get();
         $fiscalYear = app(GetPreferredFiscalYearAction::class)->execute($fiscalYears);
+        $periodFiscalYear = $this->periodFiscalYear($fiscalYear);
 
         $budget = $this->preferredBudget($companyId, $fiscalYear?->id);
         $account = $this->preferredAccount($fiscalYear?->id);
@@ -52,8 +53,8 @@ class GetReportDefaultFiltersAction
             'budget_id' => $budget?->id,
             'account_id' => $account?->id,
             'customer_id' => $customer?->id,
-            'start_date' => $fiscalYear?->start_date?->toDateString(),
-            'end_date' => $fiscalYear?->end_date?->toDateString(),
+            'start_date' => $periodFiscalYear?->start_date?->toDateString(),
+            'end_date' => $periodFiscalYear?->end_date?->toDateString(),
             'labels' => [
                 'fiscal_year_id' => $fiscalYear?->name,
                 'budget_id' => $budget?->name,
@@ -61,6 +62,48 @@ class GetReportDefaultFiltersAction
                 'customer_id' => $customer?->name,
             ],
         ];
+    }
+
+    /**
+     * Tahun fiskal untuk rentang tanggal default laporan. Bila tahun fiskal pilihan tidak
+     * memuat piutang terbuka (mis. rollover Januari: jurnal berjalan sudah di FY baru,
+     * sedangkan invoice terbuka masih di FY sebelumnya), pakai tahun fiskal invoice terbuka
+     * terbaru agar laporan pelanggan default tidak kosong.
+     */
+    private function periodFiscalYear(?FiscalYear $preferred): ?FiscalYear
+    {
+        if ($preferred === null) {
+            return null;
+        }
+
+        $hasOpenInvoiceInPreferred = CustomerInvoice::query()
+            ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
+            ->where('amount_due', '>', 0)
+            ->whereBetween('invoice_date', [
+                $preferred->start_date->toDateString(),
+                $preferred->end_date->toDateString(),
+            ])
+            ->exists();
+
+        if ($hasOpenInvoiceInPreferred) {
+            return $preferred;
+        }
+
+        $latestOpenInvoiceDate = CustomerInvoice::query()
+            ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
+            ->where('amount_due', '>', 0)
+            ->orderByDesc('invoice_date')
+            ->value('invoice_date');
+
+        if ($latestOpenInvoiceDate === null) {
+            return $preferred;
+        }
+
+        return FiscalYear::query()
+            ->where('start_date', '<=', $latestOpenInvoiceDate)
+            ->where('end_date', '>=', $latestOpenInvoiceDate)
+            ->orderByDesc('start_date')
+            ->first() ?? $preferred;
     }
 
     private function preferredBudget(int $companyId, ?int $fiscalYearId): ?Budget
