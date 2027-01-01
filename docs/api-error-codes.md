@@ -1049,3 +1049,13 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 | `sales_backorder.delivery_exceeds_available` | 422 | `POST /api/delivery-orders/{delivery_order}/dispatch`, `POST /api/warehouse-pick-waves` (baris pesanan yang stoknya kurang) | Only :available of :product can be sent for now. Reduce the quantity or wait for more stock. |
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
+
+## Tiket Dukungan Pelanggan (#2291)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `support_ticket.only_open_deletable` | 422 | `DELETE /api/support-tickets/{supportTicket}` | Only open support tickets can be deleted. |
+| `support_ticket.invalid_transition` | 422 | `POST /api/support-tickets/{supportTicket}/transition` | Cannot transition support ticket from ":from" to ":to". |
+| `support_ticket.closed` | 422 | `PUT /api/support-tickets/{supportTicket}`, `POST /api/support-tickets/{supportTicket}/comments`, `POST /api/portal/v1/customer/support-tickets/{supportTicketUlid}/comments` | Closed support tickets cannot be modified or replied to. |
+
+Kunci pesan ada di `lang/{en,id}/support_tickets.json` (`support_ticket.error.*`).

@@ -48,6 +48,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/finance/post-dated-checks': 'kontrabon-giro#giro-mundur-post-dated-check',
     '/admin-settings': 'admin-settings',
     '/personal-data-requests': 'personal-data-requests',
+    '/support-tickets': 'support-tickets',
     '/settings/custom-fields': 'custom-fields-pivot#definisi-field-kustom',
     '/settings/data-migration': 'data-migration',
     '/system-health': 'system-health',
@@ -173,6 +174,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
     [MARKETPLACE_CONNECTIONS_HELP.path, MARKETPLACE_CONNECTIONS_HELP.target],
     ['/reports/business-health-check', 'business-health-check'],
+    ['/support-tickets', 'support-tickets'],
     ['/vehicle-loans', 'vehicle-loans'],
     ['/cash-advances', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
     ['/expense-claims', 'treasury-expense#uang-muka-karyawan-klaim-beban'],

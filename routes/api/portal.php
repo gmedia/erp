@@ -5,6 +5,7 @@ use App\Http\Controllers\Portal\CustomerPortalOrderController;
 use App\Http\Controllers\Portal\CustomerPortalPaymentChannelController;
 use App\Http\Controllers\Portal\CustomerPortalReceiptController;
 use App\Http\Controllers\Portal\CustomerPortalSummaryController;
+use App\Http\Controllers\Portal\CustomerPortalSupportTicketController;
 use App\Http\Controllers\Portal\PortalAccountController;
 use App\Http\Controllers\Portal\PortalAuthController;
 use App\Http\Controllers\Portal\Vendor\VendorPortalController;
@@ -49,6 +50,11 @@ Route::prefix('portal/v1')
 
                 Route::get('customer/receipts', [CustomerPortalReceiptController::class, 'index']);
                 Route::get('customer/receipts/{receiptUlid}', [CustomerPortalReceiptController::class, 'show']);
+
+                Route::get('customer/support-tickets', [CustomerPortalSupportTicketController::class, 'index']);
+                Route::post('customer/support-tickets', [CustomerPortalSupportTicketController::class, 'store']);
+                Route::get('customer/support-tickets/{supportTicketUlid}', [CustomerPortalSupportTicketController::class, 'show']);
+                Route::post('customer/support-tickets/{supportTicketUlid}/comments', [CustomerPortalSupportTicketController::class, 'storeComment']);
             });
         });
 
