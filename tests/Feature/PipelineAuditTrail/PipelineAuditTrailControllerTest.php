@@ -201,9 +201,11 @@ test('it can filter the report by various parameters', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.comment', 'Created via email');
 
-    // Filter by date range
+    // Filter by date range (relatif terhadap now agar tetap valid setelah rollover tahun)
     Sanctum::actingAs($this->user, ['*']);
-    $this->getJson('/api/pipeline-audit-trail?start_date=2025-12-01&end_date=2026-12-31')
+    $startDate = now()->subDays(30)->toDateString();
+    $endDate = now()->addDay()->toDateString();
+    $this->getJson("/api/pipeline-audit-trail?start_date={$startDate}&end_date={$endDate}")
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.entity_type_short', 'Ticket'); // 1st log is from 2025-01-01

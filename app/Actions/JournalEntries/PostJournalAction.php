@@ -49,8 +49,17 @@ class PostJournalAction
                         'credit' => $line->credit,
                     ])->all();
 
-                    $this->assertLinesUseActiveAccounts($lines, $entry->entry_date->format('Y-m-d'));
+                    $lines = $this->assertLinesUseActiveAccounts($lines, $entry->entry_date->format('Y-m-d'));
                     $this->assertGroupAccountLinesReduceBalance($lines);
+
+                    // Simpan account_id hasil pemetaan COA tanggal jurnal (mis. COA tahun lalu -> COA berlaku).
+                    foreach ($entry->lines->values() as $index => $line) {
+                        $resolvedAccountId = (int) $lines[$index]['account_id'];
+
+                        if ((int) $line->account_id !== $resolvedAccountId) {
+                            $line->update(['account_id' => $resolvedAccountId]);
+                        }
+                    }
 
                     $entry->update([
                         'status' => 'posted',

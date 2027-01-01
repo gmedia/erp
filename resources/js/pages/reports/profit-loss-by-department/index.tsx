@@ -10,9 +10,10 @@ import {
 } from '@/components/reports/financial/FinancialTableReportPage';
 import { DepartmentColumnPicker } from '@/components/reports/profit-loss-by-department/DepartmentColumnPicker';
 import { ProfitLossByDepartmentTable } from '@/components/reports/profit-loss-by-department/ProfitLossByDepartmentTable';
+import { getSelectedDepartmentKeys } from '@/components/reports/profit-loss-by-department/selectedDepartmentKeys';
 import type { ProfitLossByDepartmentReport } from '@/components/reports/profit-loss-by-department/types';
 import { useTranslation } from '@/contexts/i18n-context';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 interface ProfitLossByDepartmentResponse {
     fiscalYears: FinancialReportFiscalYear[];
@@ -54,6 +55,10 @@ export default function ProfitLossByDepartment() {
 
     const isProfit = report.totals.net_income.total >= 0;
     const hasData = report.departments.length > 0;
+    const selectedDepartmentIds = useMemo(
+        () => getSelectedDepartmentKeys(report.departments, hiddenKeys),
+        [report.departments, hiddenKeys],
+    );
 
     return (
         <SingleYearFinancialReportPageShell
@@ -92,6 +97,7 @@ export default function ProfitLossByDepartment() {
                         selectedYearId={selectedYearId}
                         fiscalYearName={selectedFiscalYear?.name}
                         branchId={branchId}
+                        departmentIds={selectedDepartmentIds}
                     />
                 </>
             }

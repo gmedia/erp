@@ -253,6 +253,8 @@ export const CORETAX_EXPORT_TYPES = [
     'vat_output_xml',
     'vat_input_csv',
     'nota_retur_xml',
+    'vat_digunggung_xml',
+    'vat_digunggung_csv',
     'withholding_bupot_xml',
     'withholding_bupot_csv',
     'bupot_21_bulanan_xml',

@@ -137,10 +137,11 @@ test('baris MRP sub-rakitan menaut ke draf Perintah Produksi yang cocok produk, 
         ->and($order->notes)->toBe('MRP MRP-2026-0001');
 });
 
-test('db:seed dua kali tidak mengubah jumlah item PO-2026-000106', function () {
+test('db:seed dua kali tidak mengubah jumlah item PO tahun berjalan', function () {
     seed(DatabaseSeeder::class);
+    $poNumber = 'PO-' . now()->format('Y') . '-000106';
     $items = fn (): int => PurchaseOrderItem::query()
-        ->whereHas('purchaseOrder', fn ($query) => $query->where('po_number', 'PO-2026-000106'))
+        ->whereHas('purchaseOrder', fn ($query) => $query->where('po_number', $poNumber))
         ->count();
     $first = $items();
 

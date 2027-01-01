@@ -49,6 +49,7 @@ export type FinancialReportFiscalYear = {
 };
 
 import type { ComputedSection } from './ComputedSectionsCard';
+import type { Psak118MpmMeasure } from './psak118-mpm';
 
 type ComparisonReportResponse<TReport> = {
     fiscalYears: FinancialReportFiscalYear[];
@@ -56,6 +57,7 @@ type ComparisonReportResponse<TReport> = {
     comparisonYearId?: number;
     report: TReport;
     computed_sections: ComputedSection[];
+    management_performance_measures?: Psak118MpmMeasure[];
 };
 
 type ComparisonFinancialReportPageOptions<TReport> = {
@@ -266,6 +268,8 @@ export function useComparisonFinancialReportPage<TReport>({
     const comparisonYearId = data?.comparisonYearId;
     const report = data?.report ?? emptyReport;
     const computedSections = data?.computed_sections || [];
+    const managementPerformanceMeasures =
+        data?.management_performance_measures || [];
     const { selectedFiscalYear, selectedComparisonFiscalYear } =
         resolveComparisonFiscalYears(
             fiscalYears,
@@ -282,6 +286,7 @@ export function useComparisonFinancialReportPage<TReport>({
         presentation: urlPresentation,
         report,
         computedSections,
+        managementPerformanceMeasures,
         selectedFiscalYear,
         selectedComparisonFiscalYear,
         handleYearChange,

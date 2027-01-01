@@ -55,5 +55,7 @@
     "coretax_export.validate_line": "Line",
     "coretax_export.validate_code": "Code",
     "coretax_export.validate_close": "Close",
-    "coretax_export.validate_close_dialog": "Close dialog"
+    "coretax_export.validate_close_dialog": "Close dialog",
+    "coretax_exports.type_vat_digunggung_xml": "Retail VAT digunggung (XML)",
+    "coretax_exports.type_vat_digunggung_csv": "Retail VAT digunggung (CSV)"
 }

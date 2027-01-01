@@ -188,7 +188,10 @@ function glScale1694SeedMultiBookClosedPeriod(): array
 test('erp:scale-benchmark verifies indexes, rollup parity, and memory budget with JSON output', function () {
     $seed = glScale1694SeedMultiBookClosedPeriod();
 
-    $exitCode = Artisan::call('erp:scale-benchmark', ['--json' => true]);
+    $exitCode = Artisan::call('erp:scale-benchmark', [
+        '--fiscal-year-id' => (string) $seed['fiscalYear']->id,
+        '--json' => true,
+    ]);
     $output = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
 
     expect($exitCode)->toBe(0)
@@ -222,7 +225,10 @@ test('erp:scale-benchmark fails with parity drift when rollup totals are tampere
         'last_recalculated_at' => now()->addMinute(),
     ]);
 
-    $exitCode = Artisan::call('erp:scale-benchmark', ['--json' => true]);
+    $exitCode = Artisan::call('erp:scale-benchmark', [
+        '--fiscal-year-id' => (string) $seed['fiscalYear']->id,
+        '--json' => true,
+    ]);
     $output = json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR);
 
     expect($exitCode)->toBe(1)
