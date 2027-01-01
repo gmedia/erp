@@ -7,9 +7,12 @@ use App\Exceptions\ApiErrorException;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\SupplierBill;
+use App\Models\SupplierBillItem;
 use App\Models\SupplierReturn;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
+use App\Models\TaxRule;
+use App\Services\Tax\PurchaseLineTaxCalculator;
 use App\Support\Accounting\BcMath;
 
 /**
@@ -93,6 +96,7 @@ class PostPurchaseNotaReturJournalAction
 
     /**
      * PPN nota dibagi menurut rincian pajak tagihannya; bagian yang tidak dapat dikreditkan dibuang.
+     * Baris tagihan ber-snapshot `tax_rule_id` tanpa `tax_document_lines` memakai aturan snapshotnya.
      *
      * @param  array<int, string>  $vatByItem
      * @return array<int, string> id akun PPN masukan => nilai kredit
@@ -105,9 +109,10 @@ class PostPurchaseNotaReturJournalAction
 
         $taxLines = $bill->taxDocumentLines()
             ->where('is_withholding', false)
-            ->where('tax_type', 'ppn_input')
+            ->where('tax_type', PurchaseLineTaxCalculator::INPUT_VAT_TYPE)
             ->get()
             ->groupBy('taxable_item_id');
+        $bill->loadMissing('items.taxRule');
         $weights = [0 => '0'];
 
         foreach ($vatByItem as $itemId => $vat) {
@@ -116,7 +121,7 @@ class PostPurchaseNotaReturJournalAction
 
             // Tagihan tanpa rincian pajak mencatat PPN sebagai biaya, bukan PPN masukan.
             if (bccomp($itemTax, '0', 2) <= 0) {
-                $weights[0] = bcadd($weights[0], $vat, 8);
+                $this->addSnapshotInputVatWeight($weights, $bill, (int) $itemId, $vat);
 
                 continue;
             }
@@ -142,12 +147,43 @@ class PostPurchaseNotaReturJournalAction
     }
 
     /**
+     * Bobot PPN item ber-snapshot aturan tanpa rincian pajak. Aturan yang tidak dapat dikreditkan
+     * tetap masuk bobot nol sehingga jurnalnya dilewati seperti tagihan tanpa rincian pajak.
+     *
+     * @param  array<int, string>  $weights
+     */
+    private function addSnapshotInputVatWeight(array &$weights, SupplierBill $bill, int $itemId, string $vat): void
+    {
+        $item = $bill->items->firstWhere('id', $itemId);
+        $taxRule = $item instanceof SupplierBillItem ? $item->taxRule : null;
+
+        if (! $item instanceof SupplierBillItem
+            || $item->tax_rule_id === null
+            || ! $taxRule instanceof TaxRule
+            || $taxRule->tax_type !== PurchaseLineTaxCalculator::INPUT_VAT_TYPE
+            || $taxRule->is_withholding
+            || ! $taxRule->is_creditable) {
+            $weights[0] = bcadd($weights[0], $vat, 8);
+
+            return;
+        }
+
+        $accountId = $this->billedInputVatAccountIdFor($bill, (int) $taxRule->account_id);
+        $weights[$accountId] = bcadd($weights[$accountId] ?? '0', $vat, 8);
+    }
+
+    /**
      * Akun PPN masukan yang benar-benar didebit jurnal tagihan.
      */
     private function billedInputVatAccountId(SupplierBill $bill, TaxDocumentLine $taxLine): int
     {
+        return $this->billedInputVatAccountIdFor($bill, (int) $taxLine->account_id);
+    }
+
+    private function billedInputVatAccountIdFor(SupplierBill $bill, int $accountId): int
+    {
         $account = $this->resolveControlAccount->resolveTaxAccount(
-            $taxLine->account_id,
+            $accountId,
             self::INPUT_VAT_SETTING,
             $bill->bill_date->toDateString(),
         );

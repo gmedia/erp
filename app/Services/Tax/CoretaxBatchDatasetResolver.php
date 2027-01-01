@@ -5,6 +5,8 @@ namespace App\Services\Tax;
 use App\Exceptions\ApiErrorException;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
+use App\Models\SupplierBill;
+use App\Models\SupplierBillItem;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
@@ -196,7 +198,8 @@ class CoretaxBatchDatasetResolver
      * salah satu aturan yang dirujuk belum disetujui U6 (cek jumlah exact).
      *
      * - Bukti Potong wajib `tax_rule_id > 0`.
-     * - Faktur wajib >= 1 `TaxDocumentLine.tax_rule_id` non-withholding milik cabang yang sama.
+     * - Faktur wajib >= 1 `TaxDocumentLine.tax_rule_id` non-withholding milik cabang yang sama,
+     *   atau snapshot `supplier_bill_items.tax_rule_id` untuk tagihan pemasok.
      * - Nota retur memakai rincian miliknya sendiri, lalu fallback ke faktur asal
      *   (`replacedTaxInvoice`) bila tidak punya rincian; tanpa keduanya dianggap tidak ter-rule.
      *
@@ -274,11 +277,23 @@ class CoretaxBatchDatasetResolver
      */
     private function lineRuleIds(Model $invoice): Collection
     {
-        return TaxDocumentLine::query()
+        $ids = TaxDocumentLine::query()
             ->where('branch_id', $invoice->getAttribute('branch_id'))
             ->where('taxable_type', (string) $invoice->getAttribute('source_type'))
             ->where('taxable_id', (int) $invoice->getAttribute('source_id'))
             ->where('is_withholding', false)
+            ->pluck('tax_rule_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isNotEmpty() || $invoice->getAttribute('source_type') !== SupplierBill::class) {
+            return $ids;
+        }
+
+        return SupplierBillItem::query()
+            ->where('supplier_bill_id', (int) $invoice->getAttribute('source_id'))
+            ->whereNotNull('tax_rule_id')
             ->pluck('tax_rule_id')
             ->map(fn ($id): int => (int) $id)
             ->unique()

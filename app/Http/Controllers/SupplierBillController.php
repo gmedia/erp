@@ -233,7 +233,21 @@ class SupplierBillController extends Controller
     {
         $this->abortUnlessBranchInScope($supplierBill->branch_id);
 
-        return $this->destroyDraftDocument($supplierBill);
+        return $this->destroyDraftDocument($supplierBill, function () use ($supplierBill): void {
+            TransactionRetrier::run(function () use ($supplierBill): void {
+                $locked = SupplierBill::query()->whereKey($supplierBill->getKey())->lockForUpdate()->firstOrFail();
+
+                if ($locked->status !== 'draft') {
+                    throw ValidationException::withMessages([
+                        'status' => [__('Only draft documents can be deleted. Cancel the document instead.')],
+                    ]);
+                }
+
+                // Relasi morph tanpa foreign key: rincian pajak tidak ikut terhapus sendiri (#2312).
+                $locked->taxDocumentLines()->delete();
+                $locked->delete();
+            });
+        });
     }
 
     public function export(ExportSupplierBillRequest $request, ExportSupplierBillsAction $action): JsonResponse

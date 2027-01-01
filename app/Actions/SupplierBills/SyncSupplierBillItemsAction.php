@@ -104,6 +104,12 @@ class SyncSupplierBillItemsAction
             ];
         });
 
+        // Baris pajak menunjuk id baris tagihan; membuat ulang baris pada tagihan belum terposting
+        // membuat rincian lama yatim. Tagihan terposting tidak disentuh (#2312).
+        if ($supplierBill->journal_entry_id === null) {
+            $supplierBill->taxDocumentLines()->delete();
+        }
+
         $totals = $hasTaxRule
             ? $this->purchaseLineTax->sumHeaderTotals($lineSummaries)
             : $this->calculateHeaderTotals($normalized);
