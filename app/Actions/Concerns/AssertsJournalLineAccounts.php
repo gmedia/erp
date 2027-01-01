@@ -17,14 +17,20 @@ trait AssertsJournalLineAccounts
 
     /**
      * Jurnal posted hanya boleh memakai akun aktif dari COA version yang berlaku untuk
-     * tanggal jurnal (#357). Akun COA archived, nonaktif, atau dari COA lain ditolak 422
-     * agar tidak menggandakan saldo lama atau mencampur dua COA dalam satu jurnal.
+     * tanggal jurnal (#357). Akun COA archived, nonaktif, atau dari COA lain tanpa padanan
+     * ditolak 422 agar tidak menggandakan saldo lama atau mencampur dua COA dalam satu jurnal.
+     *
+     * Akun dari COA aktif lain (mis. COA tahun lalu yang masih aktif saat rollover) dipetakan
+     * ke COA tanggal jurnal lewat kode sama / account_mappings, lalu baris dikembalikan dengan
+     * account_id hasil pemetaan agar tersimpan pada COA yang berlaku.
      *
      * @param  array<int, array<string, mixed>>  $lines
+     * @return array<int, array<string, mixed>>
      */
-    protected function assertLinesUseActiveAccounts(array $lines, string $entryDate): void
+    protected function assertLinesUseActiveAccounts(array $lines, string $entryDate): array
     {
-        $coaVersionId = app(ResolveControlAccountAction::class)->resolveVersion($entryDate)->id;
+        $resolver = app(ResolveControlAccountAction::class);
+        $coaVersion = $resolver->resolveVersion($entryDate);
 
         $accountIds = array_values(array_unique(array_map(
             fn (array $line): int => (int) $line['account_id'],
@@ -32,6 +38,7 @@ trait AssertsJournalLineAccounts
         )));
 
         $accounts = Account::query()
+            ->with('coaVersion:id,status')
             ->whereIn('id', $accountIds)
             ->get(['id', 'code', 'coa_version_id', 'is_active']);
 
@@ -44,16 +51,38 @@ trait AssertsJournalLineAccounts
             ]);
         }
 
+        $resolvedAccountIds = [];
+
         foreach ($accounts as $account) {
-            if (! $account->is_active || $account->coa_version_id !== $coaVersionId) {
-                throw ValidationException::withMessages([
-                    'lines' => __('accounting_posting.line_account_outside_coa', [
-                        'code' => $account->code,
-                        'date' => $entryDate,
-                    ]),
-                ]);
+            if (! $account->is_active) {
+                throw $this->lineAccountOutsideCoa($account->code, $entryDate);
             }
+
+            if ((int) $account->coa_version_id === (int) $coaVersion->id) {
+                $resolvedAccountIds[(int) $account->id] = (int) $account->id;
+
+                continue;
+            }
+
+            // COA sumber harus aktif; akun dari COA archived tetap ditolak.
+            if ($account->coaVersion->status !== 'active') {
+                throw $this->lineAccountOutsideCoa($account->code, $entryDate);
+            }
+
+            $counterpart = $resolver->resolveCounterpartInVersion($account, $coaVersion);
+
+            if ($counterpart === null) {
+                throw $this->lineAccountOutsideCoa($account->code, $entryDate);
+            }
+
+            $resolvedAccountIds[(int) $account->id] = (int) $counterpart->id;
         }
+
+        return array_map(static function (array $line) use ($resolvedAccountIds): array {
+            $line['account_id'] = $resolvedAccountIds[(int) $line['account_id']];
+
+            return $line;
+        }, $lines);
     }
 
     /**
@@ -101,6 +130,16 @@ trait AssertsJournalLineAccounts
                 ]);
             }
         }
+    }
+
+    private function lineAccountOutsideCoa(string $code, string $entryDate): ValidationException
+    {
+        return ValidationException::withMessages([
+            'lines' => __('accounting_posting.line_account_outside_coa', [
+                'code' => $code,
+                'date' => $entryDate,
+            ]),
+        ]);
     }
 
     /**

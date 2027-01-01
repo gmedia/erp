@@ -83,10 +83,34 @@ class UpdateJournalEntryAction
                     $bookCode,
                 );
 
-                // If fiscal year changed, verify if we should change entry number?
-                // For simplicity, we keep entry number or basic logic.
-                // But ideally, entry number might need to change or be kept.
-                // Let's update fiscal_year_id
+                // Pindah tahun fiskal: nomor jurnal harus mengikuti seri tahun fiskal baru.
+                // Tanpa ini nomor JV-<tahun lama>-* tertinggal di FY baru dan bertabrakan
+                // dengan nomor baru yang diterbitkan CreateJournalEntryAction untuk FY asal.
+                if ((int) $locked->fiscal_year_id !== (int) $fiscalYear->id) {
+                    $oldFiscalYearName = FiscalYear::query()
+                        ->whereKey($locked->fiscal_year_id)
+                        ->value('name');
+                    $prefix = $this->entryNumberPrefix(
+                        (string) $locked->entry_number,
+                        is_string($oldFiscalYearName) ? $oldFiscalYearName : null,
+                        $bookCode,
+                    );
+                    $entryPrefix = $prefix . $fiscalYear->name . '-';
+
+                    $lastEntry = JournalEntry::query()
+                        ->where('entry_number', 'like', $entryPrefix . '%')
+                        ->lockForUpdate()
+                        ->orderBy('entry_number', 'desc')
+                        ->first();
+
+                    $lastSequence = $lastEntry !== null
+                        ? (int) substr((string) $lastEntry->entry_number, strlen($entryPrefix))
+                        : 0;
+
+                    $locked->entry_number = $entryPrefix
+                        . str_pad((string) ($lastSequence + 1), 5, '0', STR_PAD_LEFT);
+                }
+
                 $locked->fiscal_year_id = $fiscalYear->id;
             }
 
@@ -129,5 +153,22 @@ class UpdateJournalEntryAction
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * Prefix nomor jurnal dari nomor lama (mis. JV-2027-00001 -> JV-), agar seri
+     * penomoran khusus (IFRS-JV-, REC-) tetap dipertahankan saat pindah tahun fiskal.
+     */
+    private function entryNumberPrefix(string $currentNumber, ?string $oldFiscalYearName, string $bookCode): string
+    {
+        if ($oldFiscalYearName !== null && $oldFiscalYearName !== '') {
+            $position = strrpos($currentNumber, $oldFiscalYearName . '-');
+
+            if ($position !== false) {
+                return substr($currentNumber, 0, $position);
+            }
+        }
+
+        return $bookCode === 'STATUTORY' ? 'JV-' : "{$bookCode}-JV-";
     }
 }

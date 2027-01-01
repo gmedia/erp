@@ -207,7 +207,8 @@ it('is idempotent when run repeatedly', function () {
 
 it('skips commencement and posting when the period is locked', function () {
     $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
-    $fiscalYear = FiscalYear::query()->where('name', '2026')->firstOrFail();
+    $currentYear = (int) now()->year;
+    $fiscalYear = FiscalYear::query()->where('name', (string) $currentYear)->firstOrFail();
     $retainedEarningsId = Account::query()
         ->where('code', '32000')
         ->whereHas('coaVersion', fn ($query) => $query->where('fiscal_year_id', $fiscalYear->id))
@@ -217,7 +218,7 @@ it('skips commencement and posting when the period is locked', function () {
         'fiscal_year_id' => $fiscalYear->id,
         'company_id' => $company->id,
         'closing_type' => 'monthly',
-        'period_year' => 2026,
+        'period_year' => $currentYear,
         'period_month' => 10,
         'retained_earnings_account_id' => $retainedEarningsId,
     ]);

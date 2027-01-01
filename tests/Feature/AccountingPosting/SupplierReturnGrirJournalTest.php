@@ -16,8 +16,13 @@ use App\Models\SupplierBill;
 use App\Models\SupplierReturn;
 use App\Models\SupplierReturnItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class)->group('supplier-return-grir');
+
+// Pembatalan retur memakai now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-04-05 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 const SR_GRIR_UNIT_PRICE = 50000.0;
 
