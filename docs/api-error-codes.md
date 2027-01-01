@@ -1049,3 +1049,21 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 | `sales_backorder.delivery_exceeds_available` | 422 | `POST /api/delivery-orders/{delivery_order}/dispatch`, `POST /api/warehouse-pick-waves` (baris pesanan yang stoknya kurang) | Only :available of :product can be sent for now. Reduce the quantity or wait for more stock. |
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
+
+## Blanket Purchase Agreements (#2304)
+
+Berlaku untuk `/api/blanket-agreements` dan aksi `activate`, `release`, `close`. Record perusahaan lain ditolak 403 `company.scope_forbidden` sebelum validasi; record cabang lain 404.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `blanket_agreement.not_draft` | 422 | `PUT`/`DELETE /api/blanket-agreements/{blanketAgreement}` | Only draft blanket agreements can be modified or deleted. |
+| `blanket_agreement.invalid_status` | 422 | `POST .../activate`, `POST .../release`, `POST .../close` | This action is not allowed for the current blanket agreement status. |
+| `blanket_agreement.no_items` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/activate` | A blanket agreement must have at least one item before it can be activated. |
+| `blanket_agreement.invalid_period` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/activate` (juga validasi `end_date`) | The agreement end date must be on or after the start date. |
+| `blanket_agreement.release_outside_period` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release date must be within the agreement start and end dates. |
+| `blanket_agreement.release_exceeds_item_qty` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release quantity exceeds the remaining contracted quantity. |
+| `blanket_agreement.release_exceeds_max_amount` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release total exceeds the remaining agreement max amount. |
+| `blanket_agreement.item_not_found` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The selected agreement item was not found on this blanket agreement. |
+| `blanket_agreement.invalid_quantity` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release quantity must be greater than zero. |
+
+Kunci pesan ada di `lang/{en,id}/blanket_agreements.json`.
