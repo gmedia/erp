@@ -88,6 +88,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `api_key.rate_limited` | 429 | `/api/external/v1/*`, `POST /api/mcp` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
 | `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (GET/HEAD) dan `POST /api/mcp` (POST saja); header `Allow` | This API key can only be used with read-only methods (GET, HEAD). |
 | `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
+| `external_api.branch_forbidden` | 403 | `POST/PATCH /api/external/v1/products*`, `POST /api/external/v1/sales-orders` (API key terikat cabang lain) | This API key is not allowed to access the requested branch. |
+| `external_api.reference_not_found` | 404 | `POST /api/external/v1/sales-orders` (pelanggan/produk tidak ditemukan) | The referenced customer or product was not found. |
 | `webhook.url_invalid` | 422 | `POST/PUT /api/webhooks` | The webhook URL is not valid. |
 | `webhook.url_scheme_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman | The webhook URL must use https. |
 | `webhook.url_credentials_not_allowed` | 422 | `POST/PUT /api/webhooks` | The webhook URL must not contain a username or password. |
@@ -601,10 +603,13 @@ Hanya aktif bila klien mengirim header `Idempotency-Key` (ULID) dan route memaka
 |---|---|---|---|
 | `idempotency.invalid_key` | 422 | Route ber-middleware `idempotent` | The Idempotency-Key header must be a valid ULID. |
 | `idempotency.payload_mismatch` | 422 | Route ber-middleware `idempotent` | This Idempotency-Key was already used with a different request payload. |
-| `idempotency.in_progress` | 409 | Route ber-middleware `idempotent` | A request with this Idempotency-Key is still being processed. Try again shortly. |
+| `idempotency.in_progress` | 409 | Route ber-middleware `idempotent`; endpoint tulis `/api/external/v1/*` | A request with this Idempotency-Key is still being processed. Try again shortly. |
+| `idempotency.key_invalid` | 422 | Endpoint tulis `/api/external/v1/*` (header kosong / > 128 karakter / karakter kontrol) | The Idempotency-Key header must be between 1 and 128 characters and contain no control characters. |
+| `idempotency.key_required` | 422 | `POST /api/external/v1/products`, `POST /api/external/v1/sales-orders` (header hilang) | The Idempotency-Key header is required for this request. |
+| `idempotency.key_reused` | 409 | Endpoint tulis `/api/external/v1/*` (kunci sama, payload berbeda) | This Idempotency-Key was already used with a different request payload. |
 | `stale_record.conflict` | 409 | Route update yang menerima `expected_updated_at` (helper `StaleRecordGuard`) | This record was changed by someone else since you loaded it. Reload it and review your changes. |
 
-Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini). Mutasi Field Sales Visit (`POST/PATCH /api/field-sales/visits`, `POST /api/field-sales/visits/{visit}/photos`) juga memakai middleware `idempotent` (T5C2-PR2b, #1381).
+Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation` (route `idempotent`) dan `EnsureExternalApiIdempotency` (endpoint tulis API eksternal v1, Issue #2306); `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini). Mutasi Field Sales Visit (`POST/PATCH /api/field-sales/visits`, `POST /api/field-sales/visits/{visit}/photos`) juga memakai middleware `idempotent` (T5C2-PR2b, #1381).
 
 ## Penilaian kinerja & KPI (T6D-PR3, #1393)
 

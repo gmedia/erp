@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ExternalV1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ExternalV1\Concerns\FormatsExternalApiResponses;
 use App\Http\Controllers\ExternalV1\Concerns\ReadsExternalApiRequests;
 use App\Http\Requests\ExternalV1\ExternalListRequest;
 use App\Models\ApiKey;
@@ -17,7 +18,6 @@ use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -32,6 +32,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class ExternalApiController extends Controller
 {
+    use FormatsExternalApiResponses;
     use ReadsExternalApiRequests;
 
     #[OpenApiResponse(status: 200, description: 'Daftar produk yang dapat dilihat API key.', type: ExternalOpenApiSchema::PRODUCTS_LIST)]
@@ -224,44 +225,6 @@ class ExternalApiController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function productRow(ApiKey $apiKey, Product $product): array
-    {
-        return FieldAllowlistFilter::filter($apiKey, FieldAllowlistFilter::PRODUCTS, [
-            'code' => $product->code,
-            'name' => $product->name,
-            'type' => $product->type,
-            'category_name' => data_get($product, 'category.name'),
-            'unit_name' => data_get($product, 'unit.name'),
-            'selling_price' => $product->selling_price,
-            'cost' => $product->cost,
-            'is_active' => $product->status === 'active',
-            'updated_at' => $this->iso($product->updated_at),
-        ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function salesOrderRow(ApiKey $apiKey, SalesOrder $order): array
-    {
-        return FieldAllowlistFilter::filter($apiKey, FieldAllowlistFilter::SALES_ORDERS, [
-            'ulid' => $order->ulid,
-            'order_number' => $order->order_number,
-            'order_date' => $this->date($order->order_date),
-            'delivery_date' => $this->date($order->expected_delivery_date),
-            'status' => $order->status,
-            'currency_code' => $order->currency,
-            'subtotal' => $order->subtotal,
-            'tax_amount' => $order->tax_amount,
-            'total_amount' => $order->grand_total,
-            'branch_name' => data_get($order, 'branch.name'),
-            'updated_at' => $this->iso($order->updated_at),
-        ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     private function invoiceRow(ApiKey $apiKey, CustomerInvoice $invoice): array
     {
         return FieldAllowlistFilter::filter($apiKey, FieldAllowlistFilter::CUSTOMER_INVOICES, [
@@ -277,10 +240,5 @@ class ExternalApiController extends Controller
             'outstanding_amount' => $invoice->amount_due,
             'updated_at' => $this->iso($invoice->updated_at),
         ]);
-    }
-
-    private function date(?Carbon $value): ?string
-    {
-        return $value?->toDateString();
     }
 }

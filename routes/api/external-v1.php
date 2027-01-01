@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ExternalV1\ExternalApiController;
 use App\Http\Controllers\ExternalV1\ExternalOperationsApiController;
+use App\Http\Controllers\ExternalV1\ExternalWriteApiController;
 use Illuminate\Support\Facades\Route;
 
 // API eksternal v1 (read-only, API key terlingkup; T4E-PR1 #1088). Dimuat di routes/api.php dengan
@@ -41,4 +42,18 @@ Route::middleware('api.key:manufacturing:read')->group(function () {
 Route::middleware('api.key:projects:read')->group(function () {
     Route::get('projects', [ExternalOperationsApiController::class, 'projects']);
     Route::get('projects/{ulid}', [ExternalOperationsApiController::class, 'project']);
+});
+
+// Endpoint tulis terlingkup (Issue #2306): scope opt-in `*:write`, Idempotency-Key wajib untuk POST
+// dan didukung untuk PATCH. Kunci lama tetap baca-saja karena tidak memiliki scope tulis.
+Route::middleware(['api.key:products:write', 'external.idempotent:required'])->group(function () {
+    Route::post('products', [ExternalWriteApiController::class, 'storeProduct']);
+});
+
+Route::middleware(['api.key:products:write', 'external.idempotent:optional'])->group(function () {
+    Route::patch('products/{code}', [ExternalWriteApiController::class, 'updateProduct'])->where('code', '[^/]+');
+});
+
+Route::middleware(['api.key:sales_orders:write', 'external.idempotent:required'])->group(function () {
+    Route::post('sales-orders', [ExternalWriteApiController::class, 'storeSalesOrder']);
 });

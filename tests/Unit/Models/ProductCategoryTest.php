@@ -21,5 +21,10 @@ test('factory creates a valid product category', function () {
 test('fillable attributes are defined correctly', function () {
     $fillable = (new ProductCategory)->getFillable();
 
-    expect($fillable)->toBe(['name', 'description']);
+    expect($fillable)->toBe([
+        'code',
+        'company_id',
+        'name',
+        'description',
+    ]);
 });

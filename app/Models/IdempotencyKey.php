@@ -8,7 +8,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * Catatan idempotensi mutasi (T5C2-PR1, #1368). Bookkeeping internal: tidak punya route publik,
- * sehingga tidak memakai HasPublicUlid. Dibaca dan ditulis hanya oleh EnsureIdempotentMutation.
+ * sehingga tidak memakai HasPublicUlid. Dibaca dan ditulis oleh middleware idempotensi melalui
+ * App\Support\Idempotency\IdempotencyKeyStore.
  *
  * @property int $id
  * @property int $company_id

@@ -66,6 +66,12 @@ function nonGetPermissionExemptions(): array
         'POST api/uploads' => $ownUpload,
         'POST api/uploads/{upload}/complete' => $ownUpload,
         'PUT api/uploads/{upload}/chunks/{index}' => $ownUpload,
+        'POST api/external/v1/products' => 'API eksternal v1 (Issue #2306): diautentikasi API key terlingkup '
+            . 'middleware api.key:products:write (scope API key, bukan sesi/permission pengguna).',
+        'PATCH api/external/v1/products/{code}' => 'API eksternal v1 (Issue #2306): diautentikasi API key terlingkup '
+            . 'middleware api.key:products:write (scope API key, bukan sesi/permission pengguna).',
+        'POST api/external/v1/sales-orders' => 'API eksternal v1 (Issue #2306): diautentikasi API key terlingkup '
+            . 'middleware api.key:sales_orders:write (scope API key, bukan sesi/permission pengguna).',
         'POST api/pos/v1/auth/authorize' => 'Handshake PKCE login kasir POS; '
             . 'izin pos.operate dicek di PosPkceAuthController.',
         'POST api/pos/v1/auth/exchange' => 'Penukaran code_verifier PKCE S256 ke token Sanctum pos:operate.',

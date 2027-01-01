@@ -13,6 +13,8 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $ulid
+ * @property string|null $code
+ * @property int|null $company_id
  * @property string $name
  * @property string|null $symbol
  * @property Carbon|null $created_at
@@ -45,6 +47,8 @@ class Unit extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'code',
+        'company_id',
         'name',
         'symbol',
     ];

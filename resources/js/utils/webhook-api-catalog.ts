@@ -11,6 +11,8 @@ export const API_KEY_SCOPE_VALUES = [
     'subscriptions:read',
     'manufacturing:read',
     'projects:read',
+    'products:write',
+    'sales_orders:write',
     'mcp:read',
 ] as const;
 
