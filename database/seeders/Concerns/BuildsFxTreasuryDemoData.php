@@ -2,6 +2,7 @@
 
 namespace Database\Seeders\Concerns;
 
+use App\Actions\AccountingPosting\ResolveControlAccountAction;
 use App\Models\Account;
 use App\Models\Company;
 use App\Models\Employment;
@@ -83,9 +84,11 @@ trait BuildsFxTreasuryDemoData
             ->value('id');
     }
 
-    protected function demoAccountId(string $code): ?int
+    protected function demoAccountId(string $code, ?string $entryDate = null): ?int
     {
-        $coaVersionId = DemoCalendar::currentCoaVersionId();
+        $coaVersionId = $entryDate !== null
+            ? app(ResolveControlAccountAction::class)->resolveVersion($entryDate)->id
+            : DemoCalendar::currentCoaVersionId();
 
         if ($coaVersionId === null) {
             return null;

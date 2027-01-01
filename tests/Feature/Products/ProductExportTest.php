@@ -2,8 +2,10 @@
 
 use App\Exports\ProductExport;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductVariantGroup;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -122,7 +124,84 @@ describe('ProductExport', function () {
             750.0,
             'active',
             '2023-01-01T10:00:00+00:00',
+            null,
+            null,
+            null,
         ]);
+    });
+
+    test('map exports variant group, code prefix, and readable attributes for variants', function () {
+        $category = ProductCategory::factory()->create(['name' => 'Apparel']);
+        $unit = Unit::factory()->create(['name' => 'Pcs']);
+        $company = Company::factory()->create();
+
+        $group = ProductVariantGroup::query()->create([
+            'company_id' => $company->id,
+            'name' => 'Kaos Polos',
+            'code_prefix' => 'KAOS',
+            'options' => [
+                ['name' => 'Ukuran', 'values' => ['S', 'M']],
+                ['name' => 'Warna', 'values' => ['Hitam', 'Putih']],
+            ],
+        ]);
+
+        $variant = Product::factory()->create([
+            'company_id' => $company->id,
+            'code' => 'KAOS-M-PUT',
+            'name' => 'Kaos Polos - M / Putih',
+            'type' => 'purchased_good',
+            'product_category_id' => $category->id,
+            'unit_id' => $unit->id,
+            'cost' => 35000,
+            'selling_price' => 60000,
+            'status' => 'active',
+            'created_at' => '2026-01-10 08:00:00',
+        ]);
+        $variant->forceFill([
+            'variant_group_id' => $group->id,
+            'variant_values' => ['M', 'Putih'],
+            'variant_key' => 'dummy-key',
+        ])->save();
+
+        $specialGroup = ProductVariantGroup::query()->create([
+            'company_id' => $company->id,
+            'name' => 'Sepatu: Lari',
+            'code_prefix' => 'SPT',
+            'options' => [
+                ['name' => 'Size:EU', 'values' => ['42 | Wide']],
+            ],
+        ]);
+        $specialVariant = Product::factory()->create([
+            'company_id' => $company->id,
+            'code' => 'SPT-42',
+            'name' => 'Sepatu: Lari - 42',
+            'product_category_id' => $category->id,
+            'unit_id' => $unit->id,
+        ]);
+        $specialVariant->forceFill([
+            'variant_group_id' => $specialGroup->id,
+            'variant_values' => ['42 | Wide'],
+            'variant_key' => 'dummy-key-2',
+        ])->save();
+
+        $export = new ProductExport(['company_id' => $company->id]);
+        $rows = $export->query()->get()->keyBy('code');
+
+        expect($export->map($rows['KAOS-M-PUT']))->toBe([
+            $variant->id,
+            'KAOS-M-PUT',
+            'Kaos Polos - M / Putih',
+            'purchased_good',
+            'Apparel',
+            'Pcs',
+            35000.0,
+            60000.0,
+            'active',
+            '2026-01-10T08:00:00+00:00',
+            'Kaos Polos',
+            'KAOS',
+            'Ukuran: M | Warna: Putih',
+        ])->and($export->map($rows['SPT-42'])[12])->toBe('{"Size:EU":"42 | Wide"}');
     });
 
     test('headings returns correct array', function () {
@@ -138,6 +217,9 @@ describe('ProductExport', function () {
             'Selling Price',
             'Status',
             'Created At',
+            'Variant Group',
+            'Variant Group Code',
+            'Variant Attributes',
         ]);
     });
 });

@@ -26,6 +26,7 @@ use Database\Seeders\CurrencySeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -36,6 +37,10 @@ use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('projects');
+
+// Pembatalan invoice memposting jurnal pembalik bertanggal now(); patok ke 2026 agar tetap di COA 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-06-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 afterAll(fn () => RefreshDatabaseState::$migrated = false);
 

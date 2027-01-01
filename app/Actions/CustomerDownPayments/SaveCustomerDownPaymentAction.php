@@ -74,7 +74,9 @@ class SaveCustomerDownPaymentAction
         $dpDate = $downPayment->dp_date->toDateString();
 
         $downPayment->fiscal_year_id = $this->fiscalYearId($dpDate);
-        $this->assertBankAccount->execute($downPayment->bank_account_id, $dpDate);
+        $downPayment->bank_account_id = $this->assertBankAccount
+            ->execute($downPayment->bank_account_id, $dpDate)
+            ->id;
         $this->calculate->execute($downPayment);
     }
 

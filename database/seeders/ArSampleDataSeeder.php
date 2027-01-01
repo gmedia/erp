@@ -241,6 +241,9 @@ class ArSampleDataSeeder extends Seeder
             // Tanggal dokumen lebih tua untuk invoice overdue agar jatuh
             // tempo tetap setelah tanggal dokumen (W5-20).
             $invoiceDate = now()->subDays($definition['invoice_date_days_ago']);
+            $invoiceDateString = $invoiceDate->toDateString();
+            $invoiceFiscalYear = $this->fiscalYearFor($invoiceDateString, $fiscalYear);
+            $invoiceRevenueAccount = $this->revenueAccountForDate($invoiceDateString, $revenueAccount);
             $dueDate = $invoiceDate->copy()->addDays($definition['due_date_offset']);
 
             $subtotal = $definition['grand_total'] * 0.9;
@@ -255,8 +258,8 @@ class ArSampleDataSeeder extends Seeder
                     'department_id' => $index % 4 === 3 || $revenueDepartmentIds === []
                         ? null
                         : $revenueDepartmentIds[intdiv($index, 2) % count($revenueDepartmentIds)],
-                    'fiscal_year_id' => $fiscalYear->id,
-                    'invoice_date' => $invoiceDate->toDateString(),
+                    'fiscal_year_id' => $invoiceFiscalYear->id,
+                    'invoice_date' => $invoiceDateString,
                     'due_date' => $dueDate->toDateString(),
                     'payment_terms' => 'Net 30',
                     'currency' => 'IDR',
@@ -303,7 +306,7 @@ class ArSampleDataSeeder extends Seeder
                         'discount_percent' => 0,
                         'tax_percent' => 10,
                         'line_total' => $lineTotal,
-                        'account_id' => $revenueAccount->id,
+                        'account_id' => $invoiceRevenueAccount->id,
                         'description' => 'Penjualan barang sesuai pesanan',
                         'notes' => 'Item invoice sesuai pesanan pelanggan',
                     ]
@@ -389,16 +392,18 @@ class ArSampleDataSeeder extends Seeder
                 ? $customers->firstWhere('id', $allocatedInvoice->customer_id)
                 : $this->customerWithOpenInvoice($customers, $invoices);
             $receiptDate = now()->subDays(30 - $index * 3);
+            $receiptDateString = $receiptDate->toDateString();
+            $receiptFiscalYear = $this->fiscalYearFor($receiptDateString, $fiscalYear);
             // Akun bank (11110) dari COA yang berlaku pada tanggal penerimaan (#571).
-            $bankAccount = $resolveControlAccount->execute('11110', $receiptDate->toDateString());
+            $bankAccount = $resolveControlAccount->execute('11110', $receiptDateString);
 
             $receipt = ArReceipt::updateOrCreate(
                 ['receipt_number' => $definition['number']],
                 [
                     'customer_id' => $customer->id,
                     'branch_id' => $branch->id,
-                    'fiscal_year_id' => $fiscalYear->id,
-                    'receipt_date' => $receiptDate->toDateString(),
+                    'fiscal_year_id' => $receiptFiscalYear->id,
+                    'receipt_date' => $receiptDateString,
                     'payment_method' => 'bank_transfer',
                     'bank_account_id' => $bankAccount->id,
                     'currency' => 'IDR',
@@ -519,6 +524,9 @@ class ArSampleDataSeeder extends Seeder
             $customer = $customers[$index % $customers->count()];
             $invoice = $invoices[$definition['invoice_status']] ?? null;
             $creditNoteDate = now()->subDays(20 - $index * 2);
+            $creditNoteDateString = $creditNoteDate->toDateString();
+            $creditNoteFiscalYear = $this->fiscalYearFor($creditNoteDateString, $fiscalYear);
+            $creditNoteRevenueAccount = $this->revenueAccountForDate($creditNoteDateString, $revenueAccount);
 
             $subtotal = $definition['grand_total'] * 0.9;
             $taxAmount = $definition['grand_total'] - $subtotal;
@@ -539,8 +547,8 @@ class ArSampleDataSeeder extends Seeder
                     'customer_id' => $customer->id,
                     'customer_invoice_id' => $invoice?->id,
                     'branch_id' => $branch->id,
-                    'fiscal_year_id' => $fiscalYear->id,
-                    'credit_note_date' => $creditNoteDate->toDateString(),
+                    'fiscal_year_id' => $creditNoteFiscalYear->id,
+                    'credit_note_date' => $creditNoteDateString,
                     'reason' => $definition['reason'],
                     'subtotal' => $subtotal,
                     'tax_amount' => $taxAmount,
@@ -570,7 +578,7 @@ class ArSampleDataSeeder extends Seeder
                         'unit_price' => $unitPrice,
                         'tax_percent' => 10,
                         'line_total' => $quantity * $unitPrice,
-                        'account_id' => $revenueAccount->id,
+                        'account_id' => $creditNoteRevenueAccount->id,
                         'description' => 'Item nota kredit retur penjualan',
                         'notes' => 'Item nota kredit atas retur penjualan',
                     ]
@@ -589,5 +597,26 @@ class ArSampleDataSeeder extends Seeder
                 $this->restoreInvoiceSettlement($invoice);
             }
         }
+    }
+
+    private function fiscalYearFor(string $date, FiscalYear $fallback): FiscalYear
+    {
+        return FiscalYear::query()
+            ->where('start_date', '<=', $date)
+            ->where('end_date', '>=', $date)
+            ->first() ?? $fallback;
+    }
+
+    private function revenueAccountForDate(string $date, Account $fallback): Account
+    {
+        $coaVersionId = app(ResolveControlAccountAction::class)->resolveVersion($date)->id;
+
+        return Account::query()
+            ->where('coa_version_id', $coaVersionId)
+            ->where('type', 'revenue')
+            ->where('is_active', true)
+            ->whereDoesntHave('children')
+            ->orderBy('code')
+            ->first() ?? $fallback;
     }
 }
