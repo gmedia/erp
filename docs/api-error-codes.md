@@ -679,6 +679,8 @@ Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
 | `pivot_report.invalid_definition` | 422 | `POST /api/pivot-reports/run`, `POST /api/pivot-report-definitions`, `PUT /api/pivot-report-definitions/{pivot_report_definition}` | The pivot definition uses a dataset, dimension, metric, or filter that is not allowed. |
 | `pivot_report.date_range_exceeded` | 422 | `POST /api/pivot-reports/run` | The date range must be valid and no longer than 366 days. |
 | `pivot_report.too_many_cells` | 422 | `POST /api/pivot-reports/run` | The pivot result has too many cells. Reduce the row or column dimensions. |
+| `pivot_analytics.invalid_query` | 422 | `GET /api/analytics/pivot`, `GET /api/analytics/pivot/export` | The pivot analytics query uses a dataset, dimension, or metric that is not allowed. |
+| `pivot_analytics.date_range_exceeded` | 422 | `GET /api/analytics/pivot`, `GET /api/analytics/pivot/export` | The date range must be valid and no longer than 366 days. |
 
 Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
 
