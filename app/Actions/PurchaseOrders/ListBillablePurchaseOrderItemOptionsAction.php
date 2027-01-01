@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
 class ListBillablePurchaseOrderItemOptionsAction
 {
     /**
-     * @return Collection<int, array{id: int, product_id: int, product_name: string, unit_id: int, unit_name: string, unit_price: string, discount_percent: string, tax_percent: string, quantity: string, quantity_received: string, remaining_quantity: string}>
+     * @return Collection<int, array{id: int, product_id: int, product_name: string, unit_id: int, unit_name: string, unit_price: string, discount_percent: string, tax_percent: string, tax_rule_id: int|null, tax_rule_code: string|null, tax_rule_name: string|null, dpp_multiplier_snapshot: string|null, quantity: string, quantity_received: string, remaining_quantity: string}>
      */
     public function execute(
         PurchaseOrder $purchaseOrder,
@@ -32,7 +32,11 @@ class ListBillablePurchaseOrderItemOptionsAction
                 'product',
                 fn ($productQuery) => $productQuery->where('name', 'like', '%' . $search . '%'),
             ))
-            ->with(['product:id,name,type', 'unit:id,name'])
+            ->with([
+                'product:id,name,type',
+                'unit:id,name',
+                'taxRule:id,code,name,rate_percent,dpp_multiplier',
+            ])
             ->orderBy('id')
             ->get();
 
@@ -60,6 +64,10 @@ class ListBillablePurchaseOrderItemOptionsAction
                 'unit_price' => (string) $line->unit_price,
                 'discount_percent' => (string) $line->discount_percent,
                 'tax_percent' => (string) $line->tax_percent,
+                'tax_rule_id' => $line->tax_rule_id,
+                'tax_rule_code' => $line->taxRule?->code,
+                'tax_rule_name' => $line->taxRule?->name,
+                'dpp_multiplier_snapshot' => $line->dpp_multiplier_snapshot === null ? null : (string) $line->dpp_multiplier_snapshot,
                 'quantity' => (string) $line->quantity,
                 'quantity_received' => (string) $line->quantity_received,
                 'remaining_quantity' => $this->trimZeros(
