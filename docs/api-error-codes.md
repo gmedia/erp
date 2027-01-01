@@ -1140,3 +1140,29 @@ Berlaku untuk `/api/blanket-agreements` dan aksi `activate`, `release`, `close`.
 | `blanket_agreement.invalid_quantity` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release quantity must be greater than zero. |
 
 Kunci pesan ada di `lang/{en,id}/blanket_agreements.json`.
+
+## Dokumen otomatis antar perusahaan (#2310)
+
+Berlaku untuk endpoint aturan pairing (`/api/intercompany-auto-doc-rules`), mirror dokumen, dan riwayat mirror
+(`/api/intercompany-auto-doc-links`). Rujukan cabang/gudang/pemasok/pelanggan perusahaan asing atau di luar sisi
+perusahaan aturan dijawab `403 company.scope_forbidden` sebelum validasi (anti-oracle).
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `intercompany_auto_doc.same_company` | 422 | `POST`/`PUT /api/intercompany-auto-doc-rules` | Buyer and seller company must be different. |
+| `intercompany_auto_doc.duplicate_pair` | 422 | `POST`/`PUT /api/intercompany-auto-doc-rules` | An auto-document rule for this buyer and seller pair already exists. |
+| `intercompany_auto_doc.rule_in_use` | 409 | `DELETE /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}` | This rule already has mirror history and cannot be deleted. |
+| `intercompany_auto_doc.rule_disabled` | 422 | `POST /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}/mirror-purchase-order`, `POST .../mirror-customer-invoice` | This pairing rule is disabled. Enable it before mirroring documents. |
+| `intercompany_auto_doc.auto_generate_so_disabled` | 422 | `POST /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}/mirror-purchase-order` | Purchase order to sales order mirroring is disabled on this pairing rule. |
+| `intercompany_auto_doc.auto_generate_bill_disabled` | 422 | `POST /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}/mirror-customer-invoice` | Customer invoice to supplier bill mirroring is disabled on this pairing rule. |
+| `intercompany_auto_doc.already_mirrored` | 409 | `POST .../mirror-purchase-order`, `POST .../mirror-customer-invoice` | This source document has already been mirrored. |
+| `intercompany_auto_doc.source_mismatch` | 422 | `POST .../mirror-purchase-order`, `POST .../mirror-customer-invoice` | The source document does not match the supplier or customer configured on this pairing rule. |
+| `intercompany_auto_doc.seller_branch_required` | 422 | `POST .../mirror-purchase-order` | Select a seller branch or create a branch for the seller company first. |
+| `intercompany_auto_doc.buyer_branch_required` | 422 | `POST .../mirror-customer-invoice` | Select a buyer branch or create a branch for the buyer company first. |
+
+Respons `409 intercompany_auto_doc.already_mirrored` menyertakan `meta.link` berisi `link_ulid`, `rule_ulid`,
+`source_type`, `source_ulid`, `source_number`, `target_type`, `target_ulid`, `target_number`, `target_status`, dan
+`generated_at` dari tautan yang sudah ada. Validasi ULID dokumen yang tidak ditemukan dijawab 422 biasa pada field
+`purchase_order_ulid`/`customer_invoice_ulid` tanpa `error_code`.
+
+Kunci pesan ada di `lang/{en,id}/intercompany_auto_docs.json`.

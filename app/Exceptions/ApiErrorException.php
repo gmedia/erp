@@ -14,6 +14,9 @@ use Throwable;
  */
 class ApiErrorException extends HttpException
 {
+    /** @var array<string, mixed> Metadata opsional (mis. tautan audit idempoten 409). */
+    public array $meta = [];
+
     public function __construct(
         int $status,
         public readonly string $errorCode,
@@ -31,11 +34,27 @@ class ApiErrorException extends HttpException
         return new self($status, $errorCode, __($translationKey, $replace));
     }
 
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    public function withMeta(array $meta): self
+    {
+        $this->meta = $meta;
+
+        return $this;
+    }
+
     public function render(): JsonResponse
     {
-        return response()->json([
+        $payload = [
             'message' => $this->getMessage(),
             'error_code' => $this->errorCode,
-        ], $this->getStatusCode(), $this->getHeaders());
+        ];
+
+        if ($this->meta !== []) {
+            $payload['meta'] = $this->meta;
+        }
+
+        return response()->json($payload, $this->getStatusCode(), $this->getHeaders());
     }
 }
