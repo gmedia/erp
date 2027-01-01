@@ -28,10 +28,14 @@ test.describe('Asset maintenance schedules', () => {
 
         // Select the first available scoped asset option.
         const assetTrigger = formDialog
-            .getByRole('button', { name: /select asset/i })
+            .getByRole('combobox', { name: 'Asset', exact: true })
             .first();
         await assetTrigger.click();
-        await page.getByRole('option').first().click();
+        const assetOption = page
+            .locator('ul[aria-busy="false"] button:visible')
+            .first();
+        await expect(assetOption).toBeVisible();
+        await assetOption.click();
 
         await formDialog.getByLabel('Schedule title').fill(title);
         await formDialog.getByLabel('Next due date').fill(todayStr);

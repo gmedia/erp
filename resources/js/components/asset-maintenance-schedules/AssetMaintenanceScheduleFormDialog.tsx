@@ -179,7 +179,6 @@ export function AssetMaintenanceScheduleFormDialog({
 
             <FinanceField
                 label={t('asset_maintenance_schedule.form.asset')}
-                htmlFor="schedule-asset"
                 error={errors.asset_id}
             >
                 <AsyncSelect<AssetOption>
@@ -187,6 +186,7 @@ export function AssetMaintenanceScheduleFormDialog({
                     value={values.asset_id}
                     onValueChange={(value) => setField('asset_id', value)}
                     initialLabel={initialAssetLabel}
+                    label={t('asset_maintenance_schedule.form.asset')}
                     placeholder={t(
                         'asset_maintenance_schedule.form.asset_placeholder',
                     )}
@@ -361,7 +361,6 @@ export function AssetMaintenanceScheduleFormDialog({
 
             <FinanceField
                 label={t('asset_maintenance_schedule.form.assignee')}
-                htmlFor="schedule-assignee"
                 error={errors.assigned_to_employee_id}
             >
                 <div className="flex items-center gap-2">
@@ -378,6 +377,9 @@ export function AssetMaintenanceScheduleFormDialog({
                                 setField('assigned_to_employee_id', value)
                             }
                             initialLabel={initialEmployeeLabel}
+                            label={t(
+                                'asset_maintenance_schedule.form.assignee',
+                            )}
                             placeholder={t(
                                 'asset_maintenance_schedule.form.assignee_placeholder',
                             )}
