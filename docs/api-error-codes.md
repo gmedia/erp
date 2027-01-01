@@ -1060,6 +1060,16 @@ Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
 
 Kunci pesan ada di `lang/{en,id}/budgets.json` (`budgets.error.*` dan `budgets.warning.*`).
 
+## Tiket Dukungan Pelanggan (#2291)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `support_ticket.only_open_deletable` | 422 | `DELETE /api/support-tickets/{supportTicket}` | Only open support tickets can be deleted. |
+| `support_ticket.invalid_transition` | 422 | `POST /api/support-tickets/{supportTicket}/transition` | Cannot transition support ticket from ":from" to ":to". |
+| `support_ticket.closed` | 422 | `PUT /api/support-tickets/{supportTicket}`, `POST /api/support-tickets/{supportTicket}/comments`, `POST /api/portal/v1/customer/support-tickets/{supportTicketUlid}/comments` | Closed support tickets cannot be modified or replied to. |
+
+Kunci pesan ada di `lang/{en,id}/support_tickets.json` (`support_ticket.error.*`).
+
 ## Purchase RFQ & perbandingan penawaran (#2300)
 
 | error_code | HTTP | Endpoint | Pesan (en) |
