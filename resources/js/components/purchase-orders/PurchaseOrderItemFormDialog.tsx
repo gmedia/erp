@@ -11,6 +11,7 @@ import {
     ItemProductUnitFields,
 } from '@/components/common/ItemFormDialog';
 import { ItemPricingFields } from '@/components/common/ItemPricingFields';
+import { PurchaseTaxRuleSelectField } from '@/components/common/PurchaseTaxRuleSelectField';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
 import { type PurchaseOrderFormData } from '@/types/purchase-order';
 
@@ -32,6 +33,8 @@ const purchaseOrderItemSchema = z.object({
         .min(0, { message: 'validation.purchase_order.unit_price_min_zero' }),
     discount_percent: z.coerce.number().min(0).max(100).optional().default(0),
     tax_percent: z.coerce.number().min(0).max(100).optional().default(0),
+    tax_rule_id: z.string().optional(),
+    tax_rule_label: z.string().optional(),
     notes: z.string().optional(),
 });
 
@@ -62,6 +65,8 @@ export function PurchaseOrderItemFormDialog({
                 unit_price: 0,
                 discount_percent: 0,
                 tax_percent: 0,
+                tax_rule_id: '',
+                tax_rule_label: '',
                 notes: '',
             };
         }
@@ -76,6 +81,8 @@ export function PurchaseOrderItemFormDialog({
             unit_price: Number(item.unit_price || 0),
             discount_percent: Number(item.discount_percent || 0),
             tax_percent: Number(item.tax_percent || 0),
+            tax_rule_id: item.tax_rule_id || '',
+            tax_rule_label: item.tax_rule_label || '',
             notes: item.notes || '',
         };
     }, [item]);
@@ -94,6 +101,7 @@ export function PurchaseOrderItemFormDialog({
     });
 
     useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
+    const selectedTaxRuleId = form.watch('tax_rule_id');
 
     return (
         <ItemFormDialogShell
@@ -114,7 +122,12 @@ export function PurchaseOrderItemFormDialog({
                     unitInitialId={defaultValues.unit_id}
                     unitInitialLabel={defaultValues.unit_label}
                 />
-                <ItemPricingFields />
+                <PurchaseTaxRuleSelectField
+                    initialLabel={defaultValues.tax_rule_label}
+                />
+                <ItemPricingFields
+                    disableTaxPercent={Boolean(selectedTaxRuleId)}
+                />
             </div>
 
             <ItemNotesField />

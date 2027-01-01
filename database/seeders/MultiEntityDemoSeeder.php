@@ -38,7 +38,7 @@ use Illuminate\Support\Facades\DB;
  * - NLM  PT Nusantara Logistik Mandiri       anak 80%, IDR
  * - NTP  Nusantara Trading Pte. Ltd.         anak 100%, mata uang fungsional SGD
  *
- * Isi: cabang, kurs komersial PSAK 10 (SGD ke IDR), jurnal operasional per entitas, sembilan
+ * Isi: cabang, kurs komersial PSAK 221 (SGD ke IDR), jurnal operasional per entitas, sembilan
  * transaksi antar perusahaan (empat diposting sebagai jurnal cermin, sisanya draf, menunggu
  * persetujuan, disetujui, dibalik, dan dibatalkan), aturan eliminasi, satu eliminasi manual, dan tiga
  * run konsolidasi (31 Mar `locked`, 31 Mei `draft`, 30 Jun `completed`) dengan snapshot kurs yang
@@ -248,7 +248,7 @@ class MultiEntityDemoSeeder extends Seeder
     }
 
     /**
-     * Kurs komersial PSAK 10 global (company_id null) agar terbaca oleh seluruh entitas.
+     * Kurs komersial PSAK 221 global (company_id null) agar terbaca oleh seluruh entitas.
      */
     private function seedExchangeRates(): void
     {

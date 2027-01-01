@@ -55,5 +55,7 @@
     "coretax_export.validate_line": "Baris",
     "coretax_export.validate_code": "Kode",
     "coretax_export.validate_close": "Tutup",
-    "coretax_export.validate_close_dialog": "Tutup dialog"
+    "coretax_export.validate_close_dialog": "Tutup dialog",
+    "coretax_exports.type_vat_digunggung_xml": "PPN digunggung ritel (XML)",
+    "coretax_exports.type_vat_digunggung_csv": "PPN digunggung ritel (CSV)"
 }

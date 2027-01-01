@@ -20,6 +20,10 @@ use Illuminate\Support\Carbon;
  * @property numeric $unit_price
  * @property numeric $discount_percent
  * @property numeric $tax_percent
+ * @property int|null $tax_rule_id
+ * @property numeric|null $dpp_multiplier_snapshot
+ * @property numeric|null $dpp_amount
+ * @property numeric|null $tax_amount
  * @property numeric $line_total
  * @property bool $is_opening_balance
  * @property string|null $match_status
@@ -34,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property-read Product|null $product
  * @property-read PurchaseOrderItem|null $purchaseOrderItem
  * @property-read SupplierBill $supplierBill
+ * @property-read TaxRule|null $taxRule
  *
  * @method static \Database\Factories\SupplierBillItemFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|SupplierBillItem newModelQuery()
@@ -81,6 +86,10 @@ class SupplierBillItem extends Model
         'unit_price',
         'discount_percent',
         'tax_percent',
+        'tax_rule_id',
+        'dpp_multiplier_snapshot',
+        'dpp_amount',
+        'tax_amount',
         'line_total',
         'is_opening_balance',
         'match_status',
@@ -128,20 +137,28 @@ class SupplierBillItem extends Model
         return $this->belongsTo(ProjectTask::class);
     }
 
+    public function taxRule(): BelongsTo
+    {
+        return $this->belongsTo(TaxRule::class);
+    }
+
     protected function casts(): array
     {
         return [
             ...$this->booleanCasts(['is_opening_balance']),
-            ...$this->integerCasts(['project_id', 'project_task_id']),
+            ...$this->integerCasts(['project_id', 'project_task_id', 'tax_rule_id']),
             ...$this->decimalCasts([
                 'quantity',
                 'unit_price',
                 'line_total',
+                'dpp_amount',
+                'tax_amount',
             ]),
             ...$this->decimalCasts([
                 'discount_percent',
                 'tax_percent',
             ]),
+            'dpp_multiplier_snapshot' => 'decimal:8',
         ];
     }
 }

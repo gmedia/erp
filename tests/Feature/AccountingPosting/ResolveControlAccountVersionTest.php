@@ -7,6 +7,7 @@ use App\Models\CoaVersion;
 use App\Models\FiscalYear;
 use Database\Seeders\CoaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class)->group('resolve-control-account');
@@ -200,4 +201,37 @@ test('db:seed kedua tidak menambah COA maupun tahun fiskal dan COA buatan penggu
         ->and(CoaVersion::where('status', 'active')->count())->toBe(2)
         ->and($userCoa->fresh()->status)->toBe('draft')
         ->and($userAccount->fresh()->name)->toBe('Akun pengguna');
+});
+
+test('pergantian tahun 2027-01-02: CoaSeeder menyiapkan COA 2027 aktif dan mengarsipkan COA 2025 sehingga resolver tidak ambigu', function () {
+    Carbon::setTestNow('2027-01-02 09:00:00');
+
+    try {
+        $this->seed(CoaSeeder::class);
+
+        $coa2025 = CoaVersion::query()->where('name', 'COA 2025 Standard')->firstOrFail();
+        $coa2026 = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();
+        $coa2027 = CoaVersion::query()->where('name', 'COA 2027 Enhanced')->firstOrFail();
+
+        expect($coa2025->status)->toBe('archived')
+            ->and($coa2026->status)->toBe('active')
+            ->and($coa2027->status)->toBe('active')
+            ->and(CoaVersion::query()->where('status', 'active')->count())->toBe(2);
+
+        $resolver = app(ResolveControlAccountAction::class);
+
+        expect($resolver->resolveVersion('2026-06-15')->id)->toBe($coa2026->id)
+            ->and($resolver->resolveVersion('2027-01-02')->id)->toBe($coa2027->id)
+            ->and($resolver->execute('11110', '2027-01-02')->coa_version_id)->toBe($coa2027->id);
+
+        // Idempoten: pemanggilan kedua tidak menambah baris atau mengaktifkan kembali COA 2025.
+        $countBefore = CoaVersion::count();
+        $this->seed(CoaSeeder::class);
+
+        expect(CoaVersion::count())->toBe($countBefore)
+            ->and($coa2025->fresh()->status)->toBe('archived')
+            ->and(CoaVersion::query()->where('status', 'active')->count())->toBe(2);
+    } finally {
+        Carbon::setTestNow();
+    }
 });

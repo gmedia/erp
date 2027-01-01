@@ -13,6 +13,7 @@ use App\Models\JournalEntryLine;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
 use App\Models\TaxDocumentLine;
+use App\Services\Tax\PurchaseLineTaxCalculator;
 use App\Support\Accounting\BcMath;
 use App\Support\Accounting\DepartmentPostingRule;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -36,9 +37,12 @@ class PostSupplierBillJournalAction
      */
     public const POSTABLE_STATUSES = ['confirmed', 'overdue', 'partially_paid', 'paid'];
 
+    private const INPUT_VAT_SETTING_KEY = 'tax_ppn_input_default_account_id';
+
     public function __construct(
         private CreateJournalEntryAction $createJournalEntry,
         private ResolveControlAccountAction $resolveControlAccount,
+        private PurchaseLineTaxCalculator $purchaseLineTax,
     ) {}
 
     public function execute(SupplierBill $supplierBill): ?JournalEntry
@@ -55,7 +59,7 @@ class PostSupplierBillJournalAction
         }
 
         return DB::transaction(function () use ($supplierBill): JournalEntry {
-            $supplierBill->loadMissing('items');
+            $supplierBill->loadMissing('items.taxRule');
 
             if ($supplierBill->items->isEmpty()) {
                 throw ValidationException::withMessages([
@@ -72,18 +76,20 @@ class PostSupplierBillJournalAction
             // T2A-PR4 (#1020): dokumen valas dikonversi ke base IDR; IDR -> null (jalur tidak berubah).
             $toBase = $this->baseConverterFor($supplierBill->currency, (string) $supplierBill->exchange_rate, $entryDate);
 
-            // Tanpa baris pajak, baseAmountForItem() = line_total dan PPN kosong: jurnal legacy.
-            $debitLines = $this->expenseAndVarianceLines($supplierBill, $taxLines, $entryDate, $memo, $toBase);
-            $debitLines = array_merge($debitLines, $this->taxAccountLines(
+            // Tanpa baris pajak dan tanpa tax_rule_id, baseAmountForItem() = line_total: jurnal legacy.
+            $inlineVatDebits = [];
+            $debitLines = $this->expenseAndVarianceLines($supplierBill, $taxLines, $entryDate, $memo, $toBase, $inlineVatDebits);
+            $docTaxLines = $this->taxAccountLines(
                 $taxLines,
                 $this->resolveControlAccount,
                 $entryDate,
-                'tax_ppn_input_default_account_id',
+                self::INPUT_VAT_SETTING_KEY,
                 $memo,
                 asDebit: true,
                 onlyCreditable: true,
                 toBase: $toBase,
-            ));
+            );
+            $debitLines = array_merge($debitLines, $this->mergeVatDebitLines($docTaxLines, $inlineVatDebits, $memo));
 
             // Total kredit AP = jumlah baris debit bersih (debit - credit), tiap baris sudah dibulatkan.
             $apTotal = $this->sumRoundedLineAmounts(array_map(
@@ -110,6 +116,7 @@ class PostSupplierBillJournalAction
      * selisih harga bill vs GR masuk 51000.
      *
      * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
+     * @param  array<int, float>  $inlineVatDebits
      * @return list<array<string, mixed>>
      */
     private function expenseAndVarianceLines(
@@ -118,6 +125,7 @@ class PostSupplierBillJournalAction
         string $entryDate,
         string $memo,
         ?callable $toBase,
+        array &$inlineVatDebits,
     ): array {
         $varianceAmount = 0.0;
         $consumedGrQty = [];
@@ -125,8 +133,7 @@ class PostSupplierBillJournalAction
         $groups = [];
 
         foreach ($supplierBill->items as $item) {
-            $baseAmount = $this->baseAmountForItem($taxLines, $item);
-            $itemTax = $this->nonCreditableTaxForItem($taxLines, $item);
+            [$baseAmount, $itemTax] = $this->resolveItemBaseAndExpenseTax($taxLines, $item, $entryDate, $toBase, $inlineVatDebits);
             // $toBase: konversi base IDR untuk dokumen valas; null = IDR (nilai tidak berubah).
             $itemBase = $toBase !== null ? $toBase($baseAmount) : $baseAmount;
             $itemTaxBase = $toBase !== null ? $toBase($itemTax) : $itemTax;
@@ -176,6 +183,105 @@ class PostSupplierBillJournalAction
                 'debit' => $varianceAmount > 0 ? $varianceAmount : 0,
                 'credit' => $varianceAmount < 0 ? -$varianceAmount : 0,
                 'memo' => "Selisih harga Bill {$supplierBill->bill_number}",
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Resolusi nilai dasar dan pajak non-creditable per item. Prioritas ke `tax_document_lines`
+     * bila sudah tersedia; jika tidak, item dengan `tax_rule_id` memisahkan PPN masukan creditable
+     * ke `$inlineVatDebits` dan mengapitalisasi pajak non-creditable/non-VAT ke beban.
+     *
+     * @param  EloquentCollection<int, TaxDocumentLine>  $taxLines
+     * @param  array<int, float>  $inlineVatDebits
+     * @return array{0: float, 1: float}
+     */
+    private function resolveItemBaseAndExpenseTax(
+        EloquentCollection $taxLines,
+        SupplierBillItem $item,
+        string $entryDate,
+        ?callable $toBase,
+        array &$inlineVatDebits,
+    ): array {
+        $hasTaxDocLine = $taxLines->contains(
+            static fn (TaxDocumentLine $line): bool => $line->taxable_item_type === $item->getMorphClass()
+                && (int) $line->taxable_item_id === (int) $item->getKey(),
+        );
+
+        if ($hasTaxDocLine) {
+            return [
+                $this->baseAmountForItem($taxLines, $item),
+                $this->nonCreditableTaxForItem($taxLines, $item),
+            ];
+        }
+
+        $split = $this->purchaseLineTax->splitBillItem($item);
+
+        if ($split === null) {
+            return [$this->baseAmountForItem($taxLines, $item), 0.0];
+        }
+
+        $baseAmount = $this->roundLineAmount($split['base_amount']);
+        $taxAmount = $this->roundLineAmount($split['tax_amount']);
+
+        if (! $split['is_creditable_input_vat']) {
+            return [$baseAmount, $taxAmount];
+        }
+
+        if ($taxAmount > 0) {
+            $vatAccount = $this->resolveControlAccount->resolveTaxAccount(
+                $split['tax_rule']->account_id,
+                self::INPUT_VAT_SETTING_KEY,
+                $entryDate,
+            );
+            $vatBase = $toBase !== null ? $this->roundLineAmount($toBase($taxAmount)) : $taxAmount;
+            $inlineVatDebits[$vatAccount->id] = ($inlineVatDebits[$vatAccount->id] ?? 0.0) + $vatBase;
+        }
+
+        return [$baseAmount, 0.0];
+    }
+
+    /**
+     * Menggabungkan baris debit PPN masukan dari `tax_document_lines` dan dari snapshot `tax_rule_id`
+     * item per akun agar tidak menghasilkan dua baris debit untuk akun PPN yang sama.
+     *
+     * @param  list<array{account_id: int, debit: float|int, credit: float|int, memo: string}>  $docTaxLines
+     * @param  array<int, float>  $inlineVatDebits
+     * @return list<array{account_id: int, debit: float|int, credit: float|int, memo: string}>
+     */
+    private function mergeVatDebitLines(array $docTaxLines, array $inlineVatDebits, string $memo): array
+    {
+        if ($inlineVatDebits === []) {
+            return $docTaxLines;
+        }
+
+        $grouped = [];
+
+        foreach ($docTaxLines as $line) {
+            $accountId = (int) $line['account_id'];
+            $grouped[$accountId] = ($grouped[$accountId] ?? 0.0) + (float) $line['debit'];
+        }
+
+        foreach ($inlineVatDebits as $accountId => $amount) {
+            $grouped[$accountId] = ($grouped[$accountId] ?? 0.0) + $amount;
+        }
+
+        $lines = [];
+
+        foreach ($grouped as $accountId => $amount) {
+            $rounded = $this->roundLineAmount($amount);
+
+            if ($rounded <= 0) {
+                continue;
+            }
+
+            $lines[] = [
+                'account_id' => (int) $accountId,
+                'debit' => $rounded,
+                'credit' => 0,
+                'memo' => $memo,
             ];
         }
 

@@ -5,12 +5,14 @@ import { InputField } from '@/components/common/InputField';
 interface ItemPricingFieldsProps {
     includeDiscount?: boolean;
     hideTaxPercent?: boolean;
+    disableTaxPercent?: boolean;
     disabled?: boolean;
 }
 
 export function ItemPricingFields({
     includeDiscount = true,
     hideTaxPercent = false,
+    disableTaxPercent = false,
     disabled = false,
 }: Readonly<ItemPricingFieldsProps>) {
     return (
@@ -49,7 +51,7 @@ export function ItemPricingFields({
                         max={100}
                         step={0.01}
                         placeholder="0"
-                        disabled={disabled}
+                        disabled={disabled || disableTaxPercent}
                     />
                 )}
             </div>
@@ -63,7 +65,7 @@ export function ItemPricingFields({
                         max={100}
                         step={0.01}
                         placeholder="0"
-                        disabled={disabled}
+                        disabled={disabled || disableTaxPercent}
                     />
                 </div>
             )}

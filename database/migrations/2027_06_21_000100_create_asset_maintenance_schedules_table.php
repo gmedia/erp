@@ -16,7 +16,7 @@ return new class extends Migration
                 $table->id();
                 $table->ulid('ulid')->unique();
                 $table->foreignId('company_id')->constrained('companies')->restrictOnDelete();
-                $table->foreignId('branch_id')->nullable()->constrained('branches')->nullOnDelete();
+                $table->foreignId('branch_id')->nullable()->constrained('branches')->restrictOnDelete();
                 $table->foreignId('asset_id')->constrained('assets')->cascadeOnDelete();
                 $table->string('title', 255);
                 $table->string('maintenance_type', 32)->default('preventive');

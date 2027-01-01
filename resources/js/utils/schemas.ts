@@ -1534,6 +1534,8 @@ export const purchaseOrderFormSchema = z.object({
                     quantity: 'validation.purchase_order.quantity_gt_zero',
                     unitPrice: 'validation.purchase_order.unit_price_min_zero',
                 }),
+                tax_rule_id: z.string().optional(),
+                tax_rule_label: z.string().optional(),
             }),
         )
         .min(1, { message: 'validation.purchase_order.items_min_one' }),
@@ -1659,6 +1661,8 @@ export const supplierBillItemSchema = z.object({
         quantity: 'validation.transaction_item_pricing.quantity_gt_zero',
         unitPrice: 'validation.transaction_item_pricing.unit_price_min_zero',
     }),
+    tax_rule_id: z.string().optional(),
+    tax_rule_label: z.string().optional(),
     purchase_order_item_id: z.string().optional(),
     purchase_order_item_label: z.string().optional(),
     goods_receipt_item_id: z.string().optional(),

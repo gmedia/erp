@@ -20,6 +20,10 @@ use Illuminate\Support\Carbon;
  * @property numeric $unit_price
  * @property numeric $discount_percent
  * @property numeric $tax_percent
+ * @property int|null $tax_rule_id
+ * @property numeric|null $dpp_multiplier_snapshot
+ * @property numeric|null $dpp_amount
+ * @property numeric|null $tax_amount
  * @property numeric $line_total
  * @property string|null $notes
  * @property Carbon|null $created_at
@@ -27,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property-read Product $product
  * @property-read PurchaseOrder $purchaseOrder
  * @property-read PurchaseRequestItem|null $purchaseRequestItem
+ * @property-read TaxRule|null $taxRule
  * @property-read Unit $unit
  *
  * @method static \Database\Factories\PurchaseOrderItemFactory factory($count = null, $state = [])
@@ -71,6 +76,10 @@ class PurchaseOrderItem extends Model
         'unit_price',
         'discount_percent',
         'tax_percent',
+        'tax_rule_id',
+        'dpp_multiplier_snapshot',
+        'dpp_amount',
+        'tax_amount',
         'line_total',
         'notes',
     ];
@@ -84,6 +93,10 @@ class PurchaseOrderItem extends Model
         'unit_price' => 'decimal:2',
         'discount_percent' => 'decimal:2',
         'tax_percent' => 'decimal:2',
+        'tax_rule_id' => 'integer',
+        'dpp_multiplier_snapshot' => 'decimal:8',
+        'dpp_amount' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
         'line_total' => 'decimal:2',
     ];
 
@@ -105,5 +118,10 @@ class PurchaseOrderItem extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function taxRule(): BelongsTo
+    {
+        return $this->belongsTo(TaxRule::class);
     }
 }
