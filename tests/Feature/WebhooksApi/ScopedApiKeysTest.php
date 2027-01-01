@@ -859,15 +859,32 @@ describe('Endpoint baca eksternal v1: isolasi & non-PII', function () {
         getJson("/api/external/v1/sales-orders/{$theirs->ulid}", [...bearer($branchKey), ...$foreignHeader])->assertNotFound();
     });
 
-    it('menolak method tulis POST/PUT/PATCH/DELETE pada /api/external/v1/* dengan 405', function () {
+    it('menolak method tulis yang tidak didukung dengan 405 dan kunci baca-saja ditolak 403 di endpoint tulis', function () {
         [, $plain] = makeKey();
         $order = SalesOrder::factory()->create(['company_id' => defaultCompany()->id, 'branch_id' => Branch::factory()->create(['company_id' => defaultCompany()->id])->id]);
 
+        // Endpoint tulis baru (Issue #2306) ada, tetapi kunci baca-saja ditolak 403 insufficient_scope.
+        foreach ([['POST', 'products'], ['PATCH', 'products/ANY-CODE'], ['POST', 'sales-orders']] as [$verb, $path]) {
+            $this->json($verb, "/api/external/v1/{$path}", [], bearer($plain))
+                ->assertStatus(403)
+                ->assertJsonPath('error_code', 'api_key.insufficient_scope');
+        }
+
         foreach (['products', 'sales-orders', 'customer-invoices', 'stock-on-hand', "sales-orders/{$order->ulid}", 'products/ANY-CODE'] as $path) {
-            foreach (['post', 'put', 'patch', 'delete'] as $verb) {
+            foreach (['put', 'delete'] as $verb) {
                 $this->json(strtoupper($verb), "/api/external/v1/{$path}", [], bearer($plain))->assertStatus(405);
             }
         }
+
+        foreach (['customer-invoices', 'stock-on-hand', "sales-orders/{$order->ulid}"] as $path) {
+            foreach (['post', 'patch'] as $verb) {
+                $this->json(strtoupper($verb), "/api/external/v1/{$path}", [], bearer($plain))->assertStatus(405);
+            }
+        }
+
+        $this->json('PATCH', '/api/external/v1/products', [], bearer($plain))->assertStatus(405);
+        $this->json('POST', '/api/external/v1/products/ANY-CODE', [], bearer($plain))->assertStatus(405);
+        $this->json('PATCH', '/api/external/v1/sales-orders', [], bearer($plain))->assertStatus(405);
 
         expect(SalesOrder::query()->whereKey($order->id)->exists())->toBeTrue();
     });

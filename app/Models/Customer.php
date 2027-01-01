@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int|null $company_id
  * @property string $ulid
+ * @property string|null $code
  * @property string $name
  * @property string $email
  * @property string|null $phone
@@ -68,6 +69,7 @@ class Customer extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'code',
         'name',
         'email',
         'phone',

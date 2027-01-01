@@ -1,4 +1,6 @@
 {
+    "external_api.branch_forbidden": "This API key is not allowed to access the requested branch.",
+    "external_api.reference_not_found": "The referenced customer or product was not found.",
     "webhooks_api.integrator_pack_postman": "Postman v2.1",
     "webhooks_api.integrator_pack_typescript": "TypeScript SDK",
     "webhooks_api.integrator_pack_postman_downloaded": "Postman v2.1 collection downloaded.",

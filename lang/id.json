@@ -3626,6 +3626,8 @@
             "scope_subscriptions_read": "Langganan (baca)",
             "scope_manufacturing_read": "Manufaktur (baca)",
             "scope_projects_read": "Proyek (baca)",
+            "scope_products_write": "Produk (tulis)",
+            "scope_sales_orders_write": "Pesanan penjualan (tulis)",
             "allowed_fields_for": "Field yang diizinkan: {resource}",
             "resource_products": "Produk",
             "resource_sales_orders": "Pesanan penjualan",

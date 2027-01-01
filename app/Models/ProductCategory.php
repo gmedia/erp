@@ -13,6 +13,8 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $ulid
+ * @property string|null $code
+ * @property int|null $company_id
  * @property string $name
  * @property string|null $description
  * @property Carbon|null $created_at
@@ -43,6 +45,8 @@ class ProductCategory extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'code',
+        'company_id',
         'name',
         'description',
     ];

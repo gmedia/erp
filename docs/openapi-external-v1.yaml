@@ -1,0 +1,1206 @@
+openapi: 3.1.0
+info:
+  title: External API v1
+  version: 1.0.0
+  description: >-
+    Scoped read and write API for third-party integrations. Every request is
+    authenticated with a scoped API key and limited to the key's company and
+    optional branch. Responses only include allowlisted, non-PII fields.
+servers:
+  - url: https://erp.example.com/api/external/v1
+    description: Example ERP server
+security:
+  - bearerAuth: []
+  - apiKeyHeader: []
+tags:
+  - name: Products
+  - name: Sales orders
+  - name: Customer invoices
+  - name: Stock
+  - name: Subscriptions
+  - name: Manufacturing
+  - name: Projects
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      tags: [Products]
+      summary: List products visible to the API key.
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/PerPageQuery'
+      responses:
+        '200':
+          description: Paginated products.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createProduct
+      tags: [Products]
+      summary: Create a product in the API key's company.
+      description: >-
+        Requires the `products:write` scope and the `Idempotency-Key` header.
+        The product is always created in the API key's company; references
+        belonging to another company are rejected with 403.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreateRequest'
+            example:
+              code: SKU-0001
+              name: Example Widget
+              description: Created through the external API.
+              type: finished_good
+              category_code: CAT-0001
+              unit_code: PCS
+              cost: '10000.00'
+              selling_price: '12500.00'
+              billing_model: one_time
+              status: active
+      responses:
+        '201':
+          description: Product created. Replays return the stored status and body.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /products/{code}:
+    get:
+      operationId: getProduct
+      tags: [Products]
+      summary: Get a product by code.
+      parameters:
+        - $ref: '#/components/parameters/ProductCodePath'
+      responses:
+        '200':
+          description: Product detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateProduct
+      tags: [Products]
+      summary: Update safe non-accounting product fields.
+      description: >-
+        Requires the `products:write` scope. Only `name`, `description`,
+        `selling_price`, `status`/`is_active` may be updated. `Idempotency-Key`
+        is supported when supplied; replays return the stored response with
+        `Idempotent-Replayed: true`.
+      parameters:
+        - $ref: '#/components/parameters/ProductCodePath'
+        - $ref: '#/components/parameters/IdempotencyKeyOptional'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdateRequest'
+            example:
+              name: Updated Widget
+              description: Updated description.
+              selling_price: '15000.00'
+              is_active: false
+      responses:
+        '200':
+          description: Product updated.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /sales-orders:
+    get:
+      operationId: listSalesOrders
+      tags: [Sales orders]
+      summary: List sales orders visible to the API key.
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/PerPageQuery'
+      responses:
+        '200':
+          description: Paginated sales orders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createSalesOrder
+      tags: [Sales orders]
+      summary: Create a draft sales order.
+      description: >-
+        Requires the `sales_orders:write` scope and the `Idempotency-Key` header.
+        The order is always created as `draft`; it is never auto-confirmed and
+        never posts journals or stock movements. Totals are calculated with
+        BCMath. Customer and product references must belong to the API key's
+        company (and branch when the key is branch-bound).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyRequired'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderCreateRequest'
+            example:
+              branch_id: 1
+              customer_code: CUST-0001
+              order_date: '2027-01-15'
+              expected_delivery_date: '2027-01-22'
+              items:
+                - product_code: SKU-0001
+                  quantity: '2.50'
+                  unit_price: '100000.00'
+                  discount_percent: '10.00'
+      responses:
+        '201':
+          description: Draft sales order created.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /sales-orders/{ulid}:
+    get:
+      operationId: getSalesOrder
+      tags: [Sales orders]
+      summary: Get a sales order by ULID.
+      parameters:
+        - $ref: '#/components/parameters/SalesOrderUlidPath'
+      responses:
+        '200':
+          description: Sales order detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /customer-invoices:
+    get:
+      operationId: listCustomerInvoices
+      tags: [Customer invoices]
+      summary: List customer invoices visible to the API key.
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/PerPageQuery'
+      responses:
+        '200':
+          description: Paginated customer invoices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerInvoiceListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /customer-invoices/{invoiceNumber}:
+    get:
+      operationId: getCustomerInvoice
+      tags: [Customer invoices]
+      summary: Get a customer invoice by invoice number.
+      parameters:
+        - $ref: '#/components/parameters/InvoiceNumberPath'
+      responses:
+        '200':
+          description: Customer invoice detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerInvoiceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /stock-on-hand:
+    get:
+      operationId: listStockOnHand
+      tags: [Stock]
+      summary: Latest stock balance per warehouse and product.
+      parameters:
+        - $ref: '#/components/parameters/ProductCodeQuery'
+        - $ref: '#/components/parameters/WarehouseCodeQuery'
+        - $ref: '#/components/parameters/PerPageQuery'
+      responses:
+        '200':
+          description: Paginated stock balances.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /subscriptions:
+    get:
+      operationId: listSubscriptions
+      tags: [Subscriptions]
+      summary: List customer subscriptions visible to the API key.
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/PerPageQuery'
+      responses:
+        '200':
+          description: Paginated subscriptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /subscriptions/{ulid}:
+    get:
+      operationId: getSubscription
+      tags: [Subscriptions]
+      summary: Get a subscription by ULID.
+      parameters:
+        - $ref: '#/components/parameters/RecordUlidPath'
+      responses:
+        '200':
+          description: Subscription detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /production-orders:
+    get:
+      operationId: listProductionOrders
+      tags: [Manufacturing]
+      summary: List production orders visible to the API key.
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/PerPageQuery'
+      responses:
+        '200':
+          description: Paginated production orders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionOrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /production-orders/{ulid}:
+    get:
+      operationId: getProductionOrder
+      tags: [Manufacturing]
+      summary: Get a production order by ULID.
+      parameters:
+        - $ref: '#/components/parameters/RecordUlidPath'
+      responses:
+        '200':
+          description: Production order detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionOrderResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [Projects]
+      summary: List projects visible to the API key.
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/PerPageQuery'
+      responses:
+        '200':
+          description: Paginated projects.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /projects/{ulid}:
+    get:
+      operationId: getProject
+      tags: [Projects]
+      summary: Get a project by ULID.
+      parameters:
+        - $ref: '#/components/parameters/RecordUlidPath'
+      responses:
+        '200':
+          description: Project detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Scoped API Key
+      description: 'Authorization: Bearer erp_live_<8 hex>_<64 hex>'
+    apiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Scoped API key sent in the X-API-Key header.
+  parameters:
+    SearchQuery:
+      name: search
+      in: query
+      required: false
+      description: Case-insensitive search term.
+      schema:
+        type: [string, 'null']
+    StatusQuery:
+      name: status
+      in: query
+      required: false
+      description: Filter by status.
+      schema:
+        type: [string, 'null']
+    PerPageQuery:
+      name: per_page
+      in: query
+      required: false
+      description: Rows per page (1-100, default 15).
+      schema:
+        type: [integer, 'null']
+    ProductCodeQuery:
+      name: product_code
+      in: query
+      required: false
+      description: Filter by product code.
+      schema:
+        type: [string, 'null']
+    WarehouseCodeQuery:
+      name: warehouse_code
+      in: query
+      required: false
+      description: Filter by warehouse code.
+      schema:
+        type: [string, 'null']
+    IdempotencyKeyRequired:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Client-generated idempotency key (1-128 printable characters, no control
+        characters). Required on POST endpoints. Scoped to the API key, company,
+        HTTP method, path, and key value.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+      example: 01J2X3Y4Z5A6B7C8D9E0F1G2H3
+    IdempotencyKeyOptional:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Optional client-generated idempotency key (1-128 characters). When sent
+        on PATCH, replays return the stored response with
+        `Idempotent-Replayed: true`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    ProductCodePath:
+      name: code
+      in: path
+      required: true
+      description: Product code (SKU).
+      schema:
+        type: string
+      example: SKU-0001
+    SalesOrderUlidPath:
+      name: ulid
+      in: path
+      required: true
+      description: Public sales order ULID.
+      schema:
+        type: string
+        pattern: '^[0-9A-Za-z]{26}$'
+      example: 01J2X3Y4Z5A6B7C8D9E0F1G2H3
+    RecordUlidPath:
+      name: ulid
+      in: path
+      required: true
+      description: Public record ULID.
+      schema:
+        type: string
+        pattern: '^[0-9A-Za-z]{26}$'
+      example: 01J2X3Y4Z5A6B7C8D9E0F1G2H3
+    InvoiceNumberPath:
+      name: invoiceNumber
+      in: path
+      required: true
+      description: Customer invoice number.
+      schema:
+        type: string
+      example: INV-2027-0001
+  headers:
+    IdempotentReplayed:
+      description: >-
+        `true` when the response was replayed from a stored idempotent request;
+        `false` on the first successful execution.
+      schema:
+        type: string
+        enum: ['true', 'false']
+    RateLimitLimit:
+      description: Per-key request limit per minute.
+      schema:
+        type: integer
+    RateLimitRemaining:
+      description: Remaining requests in the current minute window.
+      schema:
+        type: integer
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+  responses:
+    Unauthorized:
+      description: 'Missing/invalid/revoked/expired API key or inactive company (error_code `api_key.*`).'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: The API key is missing or invalid.
+            error_code: api_key.invalid
+    Forbidden:
+      description: >-
+        Missing scope (`api_key.insufficient_scope`), IP not allowed
+        (`api_key.ip_not_allowed`), foreign company reference
+        (`company.scope_forbidden`), or branch restriction
+        (`external_api.branch_forbidden`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: This API key does not have the scope required for this endpoint.
+            error_code: api_key.insufficient_scope
+    NotFound:
+      description: >-
+        Record not found for this API key's company/branch, or a referenced
+        customer/product was not found (`external_api.reference_not_found`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: The referenced customer or product was not found.
+            error_code: external_api.reference_not_found
+    Conflict:
+      description: >-
+        Idempotency conflict: same key with a different payload
+        (`idempotency.key_reused`) or a request still in progress
+        (`idempotency.in_progress`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: This Idempotency-Key was already used with a different request payload.
+            error_code: idempotency.key_reused
+    UnprocessableEntity:
+      description: >-
+        Validation error, missing Idempotency-Key (`idempotency.key_required`),
+        or invalid Idempotency-Key (`idempotency.key_invalid`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
+    TooManyRequests:
+      description: Per-key rate limit exceeded (`api_key.rate_limited`).
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        X-RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        X-RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Rate limit exceeded for this API key. Retry later.
+            error_code: api_key.rate_limited
+  schemas:
+    Error:
+      type: object
+      required: [message, error_code]
+      properties:
+        message:
+          type: string
+        error_code:
+          type: string
+    ValidationError:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        error_code:
+          type: string
+          description: Present for idempotency errors such as `idempotency.key_required` or `idempotency.key_invalid`.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Meta:
+      type: object
+      required: [current_page, per_page, total, last_page]
+      properties:
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        last_page:
+          type: integer
+    ProductRow:
+      type: object
+      required:
+        - code
+        - name
+        - type
+        - category_name
+        - unit_name
+        - selling_price
+        - cost
+        - is_active
+        - updated_at
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        category_name:
+          type: [string, 'null']
+        unit_name:
+          type: [string, 'null']
+        selling_price:
+          type: [string, 'null']
+        cost:
+          type: [string, 'null']
+        is_active:
+          type: boolean
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+    ProductResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/ProductRow'
+    ProductListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductRow'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    ProductCreateRequest:
+      type: object
+      required: [code, name]
+      properties:
+        company_id:
+          type: [integer, 'null']
+          description: Optional; must match the API key company or be omitted.
+        branch_id:
+          type: [integer, 'null']
+        code:
+          type: string
+          maxLength: 255
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: [string, 'null']
+        type:
+          type: string
+          enum: [raw_material, work_in_progress, finished_good, purchased_good, service]
+          default: finished_good
+        product_category_id:
+          type: [integer, 'null']
+        category_code:
+          type: [string, 'null']
+          maxLength: 64
+        unit_id:
+          type: [integer, 'null']
+        unit_code:
+          type: [string, 'null']
+          maxLength: 64
+        cost:
+          type: string
+          description: Decimal string with up to 2 fractional digits.
+          example: '10000.00'
+        selling_price:
+          type: string
+          example: '12500.00'
+        billing_model:
+          type: string
+          enum: [one_time, subscription, both]
+          default: one_time
+        status:
+          type: string
+          enum: [active, inactive, discontinued]
+          default: active
+        is_active:
+          type: boolean
+        notes:
+          type: [string, 'null']
+    ProductUpdateRequest:
+      type: object
+      properties:
+        company_id:
+          type: [integer, 'null']
+          description: Optional; must match the API key company or be omitted.
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: [string, 'null']
+        selling_price:
+          type: string
+          example: '15000.00'
+        status:
+          type: string
+          enum: [active, inactive, discontinued]
+        is_active:
+          type: boolean
+    SalesOrderRow:
+      type: object
+      required:
+        - ulid
+        - order_number
+        - order_date
+        - delivery_date
+        - status
+        - currency_code
+        - subtotal
+        - tax_amount
+        - total_amount
+        - branch_name
+        - updated_at
+      properties:
+        ulid:
+          type: string
+        order_number:
+          type: string
+        order_date:
+          type: [string, 'null']
+          format: date
+        delivery_date:
+          type: [string, 'null']
+          format: date
+        status:
+          type: string
+        currency_code:
+          type: [string, 'null']
+        subtotal:
+          type: [string, 'null']
+        tax_amount:
+          type: [string, 'null']
+        total_amount:
+          type: [string, 'null']
+        branch_name:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+    SalesOrderResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/SalesOrderRow'
+    SalesOrderListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesOrderRow'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    SalesOrderCreateItem:
+      type: object
+      required: [product_code, quantity]
+      properties:
+        product_code:
+          type: string
+          maxLength: 255
+        quantity:
+          type: string
+          description: Decimal string > 0, up to 2 fractional digits.
+          example: '2.50'
+        unit_price:
+          type: [string, 'null']
+          description: Defaults to the product selling price.
+          example: '100000.00'
+        discount_percent:
+          type: [string, 'null']
+          description: Decimal string between 0 and 100, up to 2 fractional digits.
+          example: '10.00'
+        description:
+          type: [string, 'null']
+          maxLength: 500
+    SalesOrderCreateRequest:
+      type: object
+      required: [items]
+      properties:
+        company_id:
+          type: [integer, 'null']
+          description: Optional; must match the API key company or be omitted.
+        branch_id:
+          type: [integer, 'null']
+          description: Required unless the API key is bound to a branch.
+        customer_ulid:
+          type: [string, 'null']
+          maxLength: 26
+        customer_code:
+          type: [string, 'null']
+          maxLength: 64
+        order_date:
+          type: string
+          format: date
+          default: today
+        expected_delivery_date:
+          type: [string, 'null']
+          format: date
+        currency:
+          type: string
+          enum: [IDR]
+          default: IDR
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SalesOrderCreateItem'
+    CustomerInvoiceRow:
+      type: object
+      required:
+        - invoice_number
+        - invoice_date
+        - due_date
+        - status
+        - currency_code
+        - subtotal
+        - tax_amount
+        - total_amount
+        - paid_amount
+        - outstanding_amount
+        - updated_at
+      properties:
+        invoice_number:
+          type: string
+        invoice_date:
+          type: [string, 'null']
+          format: date
+        due_date:
+          type: [string, 'null']
+          format: date
+        status:
+          type: string
+        currency_code:
+          type: [string, 'null']
+        subtotal:
+          type: [string, 'null']
+        tax_amount:
+          type: [string, 'null']
+        total_amount:
+          type: [string, 'null']
+        paid_amount:
+          type: [string, 'null']
+        outstanding_amount:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+    CustomerInvoiceResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/CustomerInvoiceRow'
+    CustomerInvoiceListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerInvoiceRow'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    StockRow:
+      type: object
+      required:
+        - product_code
+        - product_name
+        - warehouse_code
+        - warehouse_name
+        - balance_after
+        - average_cost_after
+        - last_movement_at
+      properties:
+        product_code:
+          type: string
+        product_name:
+          type: string
+        warehouse_code:
+          type: string
+        warehouse_name:
+          type: string
+        balance_after:
+          type: [string, 'null']
+        average_cost_after:
+          type: [string, 'null']
+        last_movement_at:
+          type: [string, 'null']
+          format: date-time
+    StockListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRow'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    SubscriptionRow:
+      type: object
+      required:
+        - ulid
+        - subscription_number
+        - status
+        - plan_code
+        - plan_name
+        - quantity
+        - unit_price
+        - currency_code
+        - start_date
+        - end_date
+        - next_billing_date
+        - auto_post_invoice
+        - branch_name
+        - updated_at
+      properties:
+        ulid:
+          type: string
+        subscription_number:
+          type: string
+        status:
+          type: string
+        plan_code:
+          type: string
+        plan_name:
+          type: string
+        quantity:
+          type: [string, 'null']
+        unit_price:
+          type: [string, 'null']
+        currency_code:
+          type: [string, 'null']
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        next_billing_date:
+          type: string
+          format: date
+        auto_post_invoice:
+          type: boolean
+        branch_name:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+    SubscriptionResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/SubscriptionRow'
+    SubscriptionListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubscriptionRow'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    ProductionOrderRow:
+      type: object
+      required:
+        - ulid
+        - order_number
+        - status
+        - product_code
+        - product_name
+        - unit_name
+        - quantity
+        - quantity_completed
+        - quantity_scrapped
+        - planned_start_date
+        - planned_end_date
+        - actual_start_date
+        - actual_end_date
+        - total_cost
+        - branch_name
+        - updated_at
+      properties:
+        ulid:
+          type: string
+        order_number:
+          type: string
+        status:
+          type: string
+        product_code:
+          type: string
+        product_name:
+          type: string
+        unit_name:
+          type: [string, 'null']
+        quantity:
+          type: [string, 'null']
+        quantity_completed:
+          type: [string, 'null']
+        quantity_scrapped:
+          type: [string, 'null']
+        planned_start_date:
+          type: [string, 'null']
+          format: date
+        planned_end_date:
+          type: [string, 'null']
+          format: date
+        actual_start_date:
+          type: [string, 'null']
+          format: date
+        actual_end_date:
+          type: [string, 'null']
+          format: date
+        total_cost:
+          type: [string, 'null']
+        branch_name:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+    ProductionOrderResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/ProductionOrderRow'
+    ProductionOrderListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductionOrderRow'
+        meta:
+          $ref: '#/components/schemas/Meta'
+    ProjectRow:
+      type: object
+      required:
+        - ulid
+        - project_number
+        - name
+        - billing_type
+        - status
+        - currency_code
+        - contract_value
+        - budget_amount
+        - start_date
+        - target_end_date
+        - actual_end_date
+        - branch_name
+        - updated_at
+      properties:
+        ulid:
+          type: string
+        project_number:
+          type: string
+        name:
+          type: string
+        billing_type:
+          type: string
+        status:
+          type: string
+        currency_code:
+          type: [string, 'null']
+        contract_value:
+          type: [string, 'null']
+        budget_amount:
+          type: [string, 'null']
+        start_date:
+          type: [string, 'null']
+          format: date
+        target_end_date:
+          type: [string, 'null']
+          format: date
+        actual_end_date:
+          type: [string, 'null']
+          format: date
+        branch_name:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+    ProjectResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/ProjectRow'
+    ProjectListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectRow'
+        meta:
+          $ref: '#/components/schemas/Meta'

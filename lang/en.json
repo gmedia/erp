@@ -3626,6 +3626,8 @@
             "scope_subscriptions_read": "Subscriptions (read)",
             "scope_manufacturing_read": "Manufacturing (read)",
             "scope_projects_read": "Projects (read)",
+            "scope_products_write": "Products (write)",
+            "scope_sales_orders_write": "Sales orders (write)",
             "allowed_fields_for": "Allowed fields: {resource}",
             "resource_products": "Products",
             "resource_sales_orders": "Sales orders",
