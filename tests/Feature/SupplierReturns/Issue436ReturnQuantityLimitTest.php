@@ -10,6 +10,7 @@ use App\Models\StockMovement;
 use App\Models\SupplierReturn;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\postJson;
@@ -20,6 +21,10 @@ use function Pest\Laravel\putJson;
  * tetapi total retur per GR item (retur non-cancelled) tidak boleh melebihi qty diterima.
  */
 uses(RefreshDatabase::class)->group('issue-436-return-quantity-limit');
+
+// Pembatalan retur memposting jurnal/movement bertanggal now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-03-07 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 beforeEach(function () {
     $user = createTestUserWithPermissions([

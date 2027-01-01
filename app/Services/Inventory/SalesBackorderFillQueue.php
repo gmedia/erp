@@ -29,8 +29,12 @@ class SalesBackorderFillQueue
 
         DB::afterCommit(function () use ($pairs): void {
             try {
-                foreach ($this->shortages->waitingPairs($pairs) as [$productId, $warehouseId]) {
-                    FillSalesBackordersJob::dispatch($productId, $warehouseId);
+                foreach ($this->shortages->waitingTargets($pairs) as $target) {
+                    FillSalesBackordersJob::dispatch(
+                        $target['product_id'],
+                        $target['warehouse_id'],
+                        $target['company_id'],
+                    );
                 }
             } catch (Throwable $exception) {
                 // Dokumen stoknya sudah tersimpan, jadi antrean yang mati tidak boleh membuatnya tampak gagal.

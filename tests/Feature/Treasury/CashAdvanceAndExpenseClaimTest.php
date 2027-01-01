@@ -155,7 +155,7 @@ test('pengembalian sisa USD dengan kurs R2 naik mengakui laba kurs 71100 secara 
     expect($debit)->toBe('1550000.00')->and($credit)->toBe('1550000.00');
 
     $gain = JournalEntry::query()->findOrFail($returned->settlement_journal_entry_id)
-        ->lines->firstWhere('account_id', treasuryCoaAccount('71100')->id);
+        ->lines->first(fn ($line) => $line->account?->code === '71100');
 
     expect((string) $gain->credit)->toBe('50000.00');
 });
@@ -177,7 +177,7 @@ test('pengembalian sisa USD dengan kurs R2 turun mengakui rugi kurs 81100 secara
     expect($debit)->toBe('1500000.00')->and($credit)->toBe('1500000.00');
 
     $loss = JournalEntry::query()->findOrFail($returned->settlement_journal_entry_id)
-        ->lines->firstWhere('account_id', treasuryCoaAccount('81100')->id);
+        ->lines->first(fn ($line) => $line->account?->code === '81100');
 
     expect((string) $loss->debit)->toBe('50000.00');
 });
@@ -223,7 +223,7 @@ test('klaim standalone USD diakui 15000 lalu dibayar 15400 menghasilkan rugi kur
     expect($paid->status)->toBe(ExpenseClaim::STATUS_PAID);
 
     $loss = JournalEntry::query()->findOrFail($paid->payment_journal_entry_id)
-        ->lines->firstWhere('account_id', treasuryCoaAccount('81100')->id);
+        ->lines->first(fn ($line) => $line->account?->code === '81100');
 
     expect((string) $loss->debit)->toBe('40000.00');
 });
@@ -282,7 +282,7 @@ test('klaim menyelesaikan uang muka kurs naik: settled_amount, status, dan laba 
     expect($debit)->toBe('1550000.00')->and($credit)->toBe('1550000.00');
 
     $gain = JournalEntry::query()->findOrFail($posted->journal_entry_id)
-        ->lines->firstWhere('account_id', treasuryCoaAccount('71100')->id);
+        ->lines->first(fn ($line) => $line->account?->code === '71100');
 
     expect((string) $gain->credit)->toBe('50000.00');
 });

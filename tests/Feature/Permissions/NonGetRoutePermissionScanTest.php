@@ -25,6 +25,7 @@ function nonGetPermissionExemptions(): array
     $ownAccount = 'Endpoint milik akun sendiri; hanya memakai sesi login.';
     $approver = 'Alur approver; hak ditentukan penugasan approval, bukan izin modul.';
     $ownUpload = 'Unggah potongan milik akun sendiri; izin fitur ditegakkan saat token dipakai (UploadTokenRule) di endpoint ber-permission.';
+    $ownDashboardLayout = 'Layout widget dasbor milik akun sendiri; dibatasi auth()->id() + perusahaan aktif tanpa izin modul.';
 
     return [
         'POST api/login' => 'Publik sebelum login.',
@@ -39,6 +40,8 @@ function nonGetPermissionExemptions(): array
         'POST api/reset-password' => 'Publik; reset password.',
         'PATCH api/profile' => $ownAccount,
         'PUT api/password' => $ownAccount,
+        'PUT api/dashboard/layout' => $ownDashboardLayout,
+        'DELETE api/dashboard/layout' => $ownDashboardLayout,
         'DELETE api/social/accounts/{socialAccount}' => $ownAccount,
         'POST api/social/exchange' => 'Alur login sosial.',
         'POST api/social/set-password' => $ownAccount,

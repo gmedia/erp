@@ -3,6 +3,7 @@
 namespace App\Http\Resources\PurchaseOrders;
 
 use App\Http\Resources\Concerns\BuildsProductUnitItemResourceData;
+use App\Http\Resources\Concerns\BuildsTaxRuleItemResourceData;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -17,6 +18,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class PurchaseOrderResource extends JsonResource
 {
     use BuildsProductUnitItemResourceData;
+    use BuildsTaxRuleItemResourceData;
 
     public function toArray($request): array
     {
@@ -44,6 +46,7 @@ class PurchaseOrderResource extends JsonResource
                     'unit_price' => (string) $item->unit_price,
                     'discount_percent' => (string) $item->discount_percent,
                     'tax_percent' => (string) $item->tax_percent,
+                    ...$this->taxRuleItemResourceData($item),
                     'line_total' => (string) $item->line_total,
                     'notes' => $item->notes,
                 ]))
