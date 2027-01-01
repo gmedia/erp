@@ -40,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property bool $is_default
  * @property bool $is_active
  * @property bool $portal_enabled
+ * @property string $budget_control_mode
  * @property bool|null $sales_backorder_enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -76,6 +77,21 @@ class Company extends Model
         self::CONSOLIDATION_NONE,
     ];
 
+    public const BUDGET_CONTROL_OFF = 'off';
+
+    public const BUDGET_CONTROL_WARN = 'warn';
+
+    public const BUDGET_CONTROL_BLOCK = 'block';
+
+    /**
+     * @var list<string>
+     */
+    public const BUDGET_CONTROL_MODES = [
+        self::BUDGET_CONTROL_OFF,
+        self::BUDGET_CONTROL_WARN,
+        self::BUDGET_CONTROL_BLOCK,
+    ];
+
     /**
      * Default selaras kolom DB agar respons 201 langsung memuat nilai tepat.
      *
@@ -86,6 +102,7 @@ class Company extends Model
         'is_default' => false,
         'is_pkp' => false,
         'portal_enabled' => false,
+        'budget_control_mode' => self::BUDGET_CONTROL_OFF,
         'ownership_percentage' => '100.00',
         'consolidation_method' => self::CONSOLIDATION_FULL,
     ];
@@ -119,6 +136,7 @@ class Company extends Model
         'is_default',
         'is_active',
         'portal_enabled',
+        'budget_control_mode',
         'sales_backorder_enabled',
     ];
 

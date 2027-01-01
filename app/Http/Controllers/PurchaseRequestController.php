@@ -18,8 +18,10 @@ use App\Http\Resources\PurchaseRequests\PurchaseRequestResource;
 use App\Models\Employee;
 use App\Models\Product;
 use App\Models\PurchaseRequest;
+use App\Services\Budget\BudgetCommitmentChecker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PurchaseRequestController extends Controller
 {
@@ -36,8 +38,11 @@ class PurchaseRequestController extends Controller
         return (new PurchaseRequestCollection($purchaseRequests))->response();
     }
 
-    public function store(StorePurchaseRequestRequest $request, SyncPurchaseRequestItemsAction $syncItems): JsonResponse
-    {
+    public function store(
+        StorePurchaseRequestRequest $request,
+        SyncPurchaseRequestItemsAction $syncItems,
+        BudgetCommitmentChecker $budgetChecker,
+    ): JsonResponse {
         $validated = $request->validated();
         $this->stampActiveCompany($request, $validated);
         $this->enforceBranchOnStore($validated);
@@ -46,17 +51,23 @@ class PurchaseRequestController extends Controller
 
         $validated['created_by'] = Auth::id();
 
-        $purchaseRequest = $this->storeWithSyncedItems(
-            attributes: $validated,
-            items: $items,
-            creator: static fn (array $attributes): PurchaseRequest => PurchaseRequest::create($attributes),
-            assignDocumentNumber: function (PurchaseRequest $purchaseRequest): void {
-                $this->assignSequentialDocumentNumber($purchaseRequest, 'pr_number', 'PR');
-            },
-            syncItems: function (PurchaseRequest $purchaseRequest, array $items) use ($syncItems): void {
-                $syncItems->execute($purchaseRequest, $items);
-            },
-        );
+        [$purchaseRequest, $budgetCheck] = DB::transaction(function () use ($validated, $items, $syncItems, $budgetChecker): array {
+            $purchaseRequest = $this->storeWithSyncedItems(
+                attributes: $validated,
+                items: $items,
+                creator: static fn (array $attributes): PurchaseRequest => PurchaseRequest::create($attributes),
+                assignDocumentNumber: function (PurchaseRequest $purchaseRequest): void {
+                    $this->assignSequentialDocumentNumber($purchaseRequest, 'pr_number', 'PR');
+                },
+                syncItems: function (PurchaseRequest $purchaseRequest, array $items) use ($syncItems): void {
+                    $syncItems->execute($purchaseRequest, $items);
+                },
+            );
+
+            $budgetCheck = $budgetChecker->evaluateForDocument($purchaseRequest);
+
+            return [$purchaseRequest, $budgetCheck];
+        });
 
         $purchaseRequest->load([
             'branch',
@@ -68,7 +79,13 @@ class PurchaseRequestController extends Controller
             'items.unit',
         ]);
 
-        return (new PurchaseRequestResource($purchaseRequest))->response()->setStatusCode(201);
+        $resource = new PurchaseRequestResource($purchaseRequest);
+
+        if ($budgetCheck['warnings'] !== []) {
+            $resource->additional(['budget_warnings' => $budgetCheck['warnings']]);
+        }
+
+        return $resource->response()->setStatusCode(201);
     }
 
     public function show(PurchaseRequest $purchaseRequest): JsonResponse
@@ -91,7 +108,8 @@ class PurchaseRequestController extends Controller
     public function update(
         UpdatePurchaseRequestRequest $request,
         PurchaseRequest $purchaseRequest,
-        SyncPurchaseRequestItemsAction $syncItems
+        SyncPurchaseRequestItemsAction $syncItems,
+        BudgetCommitmentChecker $budgetChecker,
     ): JsonResponse {
         $this->abortUnlessBranchInScope($purchaseRequest->branch_id);
 
@@ -105,17 +123,36 @@ class PurchaseRequestController extends Controller
             $validated['approved_at'] = now()->toIso8601String();
         }
 
-        $this->updateWithSyncedItems(
-            model: $purchaseRequest,
-            attributes: $validated,
-            items: $items,
-            payloadResolver: static function (array $attributes): array {
-                return UpdatePurchaseRequestData::fromArray($attributes)->toArray();
-            },
-            syncItems: function (PurchaseRequest $purchaseRequest, array $items) use ($syncItems): void {
-                $syncItems->execute($purchaseRequest, $items);
-            },
-        );
+        $budgetCheck = DB::transaction(function () use ($purchaseRequest, $validated, $items, $syncItems, $budgetChecker): array {
+            $wasDraft = $purchaseRequest->status === PurchaseRequest::STATUS_DRAFT;
+            $originalDate = $purchaseRequest->request_date->toDateString();
+            $originalAmount = (string) $purchaseRequest->estimated_amount;
+
+            $this->updateWithSyncedItems(
+                model: $purchaseRequest,
+                attributes: $validated,
+                items: $items,
+                payloadResolver: static function (array $attributes): array {
+                    return UpdatePurchaseRequestData::fromArray($attributes)->toArray();
+                },
+                syncItems: function (PurchaseRequest $purchaseRequest, array $items) use ($syncItems): void {
+                    $syncItems->execute($purchaseRequest, $items);
+                },
+            );
+
+            $purchaseRequest->refresh();
+            $shouldCheck = ! in_array($purchaseRequest->status, ['cancelled', 'rejected'], true)
+                && (
+                    $wasDraft
+                    || $items !== null
+                    || $purchaseRequest->request_date->toDateString() !== $originalDate
+                    || (string) $purchaseRequest->estimated_amount !== $originalAmount
+                );
+
+            return $shouldCheck
+                ? $budgetChecker->evaluateForDocument($purchaseRequest)
+                : ['warnings' => []];
+        });
 
         $purchaseRequest->load([
             'branch',
@@ -127,7 +164,13 @@ class PurchaseRequestController extends Controller
             'items.unit',
         ]);
 
-        return (new PurchaseRequestResource($purchaseRequest))->response();
+        $resource = new PurchaseRequestResource($purchaseRequest);
+
+        if ($budgetCheck['warnings'] !== []) {
+            $resource->additional(['budget_warnings' => $budgetCheck['warnings']]);
+        }
+
+        return $resource->response();
     }
 
     public function destroy(PurchaseRequest $purchaseRequest): JsonResponse

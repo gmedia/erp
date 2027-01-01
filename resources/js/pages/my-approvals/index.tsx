@@ -1,3 +1,4 @@
+import { notifyBudgetWarnings } from '@/components/budgets/BudgetCommitmentBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -375,14 +376,16 @@ export default function MyApprovalsPage() {
                 );
             }
 
-            await axios.post(
+            const response = await axios.post(
                 `/api/my-approvals/${approvalId}/${actionDialog.type}`,
                 { comments },
             );
+
+            return response.data;
         };
 
         void submitDecision()
-            .then(() => {
+            .then((responseData) => {
                 setActionDialog({
                     open: false,
                     type: null,
@@ -405,6 +408,9 @@ export default function MyApprovalsPage() {
                             : 'Request rejected successfully',
                     ),
                 );
+                if (isApprove) {
+                    notifyBudgetWarnings(responseData);
+                }
             })
             .catch((err) => {
                 const isApprove = actionDialog.type === 'approve';

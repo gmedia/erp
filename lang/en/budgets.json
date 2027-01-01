@@ -1,3 +1,18 @@
 {
-    "company.cannot_delete_has_budgets": "This company still has budgets and cannot be deleted."
+    "company.cannot_delete_has_budgets": "This company still has budgets and cannot be deleted.",
+    "budgets.error.exceeded": "This transaction exceeds the active budget by :exceeded (projected total :projected vs budget :budget).",
+    "budgets.warning.exceeded_title": "Budget limit exceeded",
+    "budgets.warning.exceeded_detail": "Projected spending :projected exceeds active budget :budget by :exceeded.",
+    "budgets.warning.exceeded_account_detail": "Account :account projected spending :projected exceeds active budget :budget by :exceeded.",
+    "budgets.warning.available_title": "Active budget status",
+    "budgets.warning.available_detail": "Remaining before this document: :remaining of :budget.",
+    "budgets.warning.budget_amount": "Budget",
+    "budgets.warning.actual_spent": "Actual spent",
+    "budgets.warning.open_commitments": "Open commitments",
+    "budgets.warning.candidate_amount": "This document",
+    "budgets.warning.projected_total": "Projected total",
+    "budgets.warning.remaining_amount": "Remaining before document",
+    "budgets.warning.exceeded_amount": "Over budget by",
+    "budgets.warning.mode_warn": "Warn only",
+    "budgets.warning.mode_block": "Blocks submission and approval"
 }
