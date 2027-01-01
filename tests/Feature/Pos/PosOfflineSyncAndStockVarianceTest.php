@@ -29,6 +29,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class)->group('pos');
@@ -618,46 +619,54 @@ test('double sync batch dengan client_idempotency_key sama tidak menggandakan pe
 });
 
 test('sync offline melewati period closing memakai effective_posting_date April tetapi masa pajak Maret', function () {
-    $world = pos8World();
-    $year = (int) now()->year;
+    // Patok waktu setelah April agar effective_posting_date April jatuh di masa lalu dan
+    // penjaga kronologis movement memakai now() seperti yang diuji.
+    Carbon::setTestNow('2027-05-15 10:00:00');
 
-    PeriodClosing::factory()->create([
-        'fiscal_year_id' => $world['fiscalYear']->id,
-        'company_id' => $world['company']->id,
-        'period_year' => $year,
-        'period_month' => 3,
-        'closing_type' => 'monthly',
-        'status' => 'closed',
-        'retained_earnings_account_id' => $world['accounts']['41000']->id,
-        'created_by' => $world['user']->id,
-    ]);
+    try {
+        $world = pos8World();
+        $year = (int) now()->year;
 
-    $headers = pos8Headers(pos8Token($world['user'], $world['terminal']));
+        PeriodClosing::factory()->create([
+            'fiscal_year_id' => $world['fiscalYear']->id,
+            'company_id' => $world['company']->id,
+            'period_year' => $year,
+            'period_month' => 3,
+            'closing_type' => 'monthly',
+            'status' => 'closed',
+            'retained_earnings_account_id' => $world['accounts']['41000']->id,
+            'created_by' => $world['user']->id,
+        ]);
 
-    $response = $this->withHeaders($headers)->postJson('/api/pos/v1/orders/sync', pos8Payload($world, [
-        'client_idempotency_key' => 'sync-closed-period-0001',
-        'transacted_at' => "{$year}-03-31 22:15:00",
-        'tax_treatment' => PosOrder::TAX_TREATMENT_STANDARD_TAX_INVOICE,
-        'counterparty_name' => 'PT Pembeli Korporat',
-        'counterparty_npwp_16' => '0123456789012345',
-        'counterparty_nitku_22' => '0123456789012345678901',
-    ]))->assertOk();
+        $headers = pos8Headers(pos8Token($world['user'], $world['terminal']));
 
-    $order = PosOrder::query()->firstOrFail();
-    $movement = StockMovement::query()
-        ->where('reference_type', PosOrder::class)
-        ->where('reference_id', $order->id)
-        ->firstOrFail();
+        $response = $this->withHeaders($headers)->postJson('/api/pos/v1/orders/sync', pos8Payload($world, [
+            'client_idempotency_key' => 'sync-closed-period-0001',
+            'transacted_at' => "{$year}-03-31 22:15:00",
+            'tax_treatment' => PosOrder::TAX_TREATMENT_STANDARD_TAX_INVOICE,
+            'counterparty_name' => 'PT Pembeli Korporat',
+            'counterparty_npwp_16' => '0123456789012345',
+            'counterparty_nitku_22' => '0123456789012345678901',
+        ]))->assertOk();
 
-    expect($response->json('data.0.sync_outcome'))->toBe('synced')
-        ->and($order->effective_posting_date->format('Y-m-d'))->toBe("{$year}-04-01")
-        ->and($order->tax_period_year)->toBe($year)
-        ->and($order->tax_period_month)->toBe(3)
-        ->and((string) $order->tax_status)->toBe(PosOrder::TAX_STATUS_PENDING_CLOSED_PERIOD_REVIEW)
-        ->and($order->salesJournalEntry?->entry_date->format('Y-m-d'))->toBe("{$year}-04-01")
-        // Penjaga kronologis: movement stok jatuh di now() (bukan tanggal efektif lampau) agar
-        // rebuildBalances tidak menulis ulang unit_cost historis movement yang sudah ada.
-        ->and($movement->moved_at->format('Y-m-d'))->toBe(now()->toDateString());
+        $order = PosOrder::query()->firstOrFail();
+        $movement = StockMovement::query()
+            ->where('reference_type', PosOrder::class)
+            ->where('reference_id', $order->id)
+            ->firstOrFail();
+
+        expect($response->json('data.0.sync_outcome'))->toBe('synced')
+            ->and($order->effective_posting_date->format('Y-m-d'))->toBe("{$year}-04-01")
+            ->and($order->tax_period_year)->toBe($year)
+            ->and($order->tax_period_month)->toBe(3)
+            ->and((string) $order->tax_status)->toBe(PosOrder::TAX_STATUS_PENDING_CLOSED_PERIOD_REVIEW)
+            ->and($order->salesJournalEntry?->entry_date->format('Y-m-d'))->toBe("{$year}-04-01")
+            // Penjaga kronologis: movement stok jatuh di now() (bukan tanggal efektif lampau) agar
+            // rebuildBalances tidak menulis ulang unit_cost historis movement yang sudah ada.
+            ->and($movement->moved_at->format('Y-m-d'))->toBe(now()->toDateString());
+    } finally {
+        Carbon::setTestNow();
+    }
 });
 
 test('sync offline tanpa AccountMapping tahun fiskal baru menyimpan late_period_review tanpa kehilangan data', function () {

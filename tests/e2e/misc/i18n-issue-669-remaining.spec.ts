@@ -59,38 +59,60 @@ async function expectContrastingBorder(
 
 type CustomerInvoiceRow = {
     amount_due?: string | number | null;
+    invoice_date?: string | null;
     customer?: { id?: number | null } | null;
 };
 
-async function openInvoiceCustomerIds(
+async function openInvoiceCustomerDates(
     page: Page,
     status: string,
-): Promise<number[]> {
+): Promise<Map<number, string[]>> {
     const body = await apiGet<{ data?: CustomerInvoiceRow[] }>(
         page,
         `/api/customer-invoices?status=${status}&per_page=100`,
     );
-    const ids: number[] = [];
+    const dates = new Map<number, string[]>();
 
     for (const row of body.data ?? []) {
         const customerId = row.customer?.id;
         if (typeof customerId === 'number' && Number(row.amount_due) > 0) {
-            ids.push(customerId);
+            const list = dates.get(customerId) ?? [];
+            if (row.invoice_date) {
+                list.push(row.invoice_date);
+            }
+            dates.set(customerId, list);
         }
     }
 
-    return ids;
+    return dates;
 }
 
 async function findCustomerWithPartiallyPaidAndOverdue(
     page: Page,
-): Promise<number | null> {
+): Promise<{ customerId: number; startDate: string; endDate: string } | null> {
     const [partiallyPaid, overdue] = await Promise.all([
-        openInvoiceCustomerIds(page, 'partially_paid'),
-        openInvoiceCustomerIds(page, 'overdue'),
+        openInvoiceCustomerDates(page, 'partially_paid'),
+        openInvoiceCustomerDates(page, 'overdue'),
     ]);
 
-    return partiallyPaid.find((id) => overdue.includes(id)) ?? null;
+    const customerId = [...partiallyPaid.keys()].find((id) => overdue.has(id));
+    if (customerId === undefined) {
+        return null;
+    }
+
+    const dates = [
+        ...(partiallyPaid.get(customerId) ?? []),
+        ...(overdue.get(customerId) ?? []),
+    ].sort();
+    if (dates.length === 0) {
+        return null;
+    }
+
+    return {
+        customerId,
+        startDate: dates[0],
+        endDate: dates[dates.length - 1],
+    };
 }
 
 test.describe('issue 669 remaining login (locale id)', () => {
@@ -294,10 +316,12 @@ test.describe('issue 669 remaining reports and products (locale id)', () => {
         // Tanpa `customer_id`, halaman memakai pelanggan dengan faktur terbuka
         // terbanyak (`GetReportDefaultFiltersAction::preferredCustomer()`) yang
         // bergeser bila spec lain (mis. credit-notes) menambah faktur `sent`.
-        // Pin pelanggan seed yang punya faktur `partially_paid` dan `overdue`.
-        const customerId = await findCustomerWithPartiallyPaidAndOverdue(page);
-        const statementUrl = customerId
-            ? `/reports/customer-statement?customer_id=${customerId}&per_page=100`
+        // Pin pelanggan seed yang punya faktur `partially_paid` dan `overdue`,
+        // beserta rentang tanggal fakturnya agar tidak terpotong periode default.
+        const statementFilters =
+            await findCustomerWithPartiallyPaidAndOverdue(page);
+        const statementUrl = statementFilters
+            ? `/reports/customer-statement?customer_id=${statementFilters.customerId}&start_date=${statementFilters.startDate}&end_date=${statementFilters.endDate}&per_page=100`
             : '/reports/customer-statement';
 
         const responsePromise = page.waitForResponse(
