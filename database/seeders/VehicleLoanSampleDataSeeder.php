@@ -74,7 +74,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
 
         $scenarios = [
             [
-                'code' => 'VL-2026-0001',
                 'status' => 'draft',
                 'unit' => 0,
                 'purpose' => 'Perjalanan dinas ke Kantor Cabang Bandung',
@@ -83,7 +82,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [16, 0],
             ],
             [
-                'code' => 'VL-2026-0002',
                 'status' => 'pending',
                 'unit' => 1,
                 'purpose' => 'Antar dokumen kontrak ke kantor notaris',
@@ -92,7 +90,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [12, 0],
             ],
             [
-                'code' => 'VL-2026-0003',
                 'status' => 'in_progress',
                 'unit' => 2,
                 'purpose' => 'Kunjungan koordinasi proyek di Gedung Menara Kuningan',
@@ -101,7 +98,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [17, 30],
             ],
             [
-                'code' => 'VL-2026-0004',
                 'status' => 'approved',
                 'unit' => 0,
                 'purpose' => 'Penjemputan tamu dari Bandara Soekarno-Hatta',
@@ -110,7 +106,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [12, 0],
             ],
             [
-                'code' => 'VL-2026-0005',
                 'status' => 'rejected',
                 'unit' => 1,
                 'purpose' => 'Survey lokasi gudang di Cikarang',
@@ -119,7 +114,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [15, 0],
             ],
             [
-                'code' => 'VL-2026-0006',
                 'status' => 'pickup_done',
                 'unit' => 0,
                 'purpose' => 'Pengiriman suku cadang ke pemasok di Tangerang',
@@ -129,7 +123,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [12, 0],
             ],
             [
-                'code' => 'VL-2026-0007',
                 'status' => 'returned',
                 'unit' => 1,
                 'purpose' => 'Rapat koordinasi bulanan di kantor pusat',
@@ -138,7 +131,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [16, 30],
             ],
             [
-                'code' => 'VL-2026-0008',
                 'status' => 'cancelled',
                 'unit' => 2,
                 'purpose' => 'Kunjungan supplier ke pabrik Karawang',
@@ -147,7 +139,6 @@ class VehicleLoanSampleDataSeeder extends Seeder
                 'end_time' => [16, 0],
             ],
             [
-                'code' => 'VL-2026-0009',
                 'status' => 'pickup_done',
                 'unit' => 2,
                 'purpose' => 'Perjalanan dinas ke Surabaya',
@@ -233,8 +224,11 @@ class VehicleLoanSampleDataSeeder extends Seeder
             ? 'Pengemudi dan unit disesuaikan setelah pengecekan jadwal operasional.'
             : null;
 
+        // Kode mengikuti tahun tanggal permintaan (format produksi VL-YYYY-NNNN), bukan tahun tetap.
+        $code = 'VL-' . $start->format('Y') . '-' . str_pad((string) ($index + 1), 4, '0', STR_PAD_LEFT);
+
         return VehicleLoan::updateOrCreate(
-            ['code' => $scenario['code']],
+            ['code' => $code],
             [
                 'requester_id' => $requesters[$index % count($requesters)],
                 'branch_id' => $org['branch_id'],

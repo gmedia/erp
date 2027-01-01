@@ -157,31 +157,38 @@ it('keeps the monthly AR and AP demo seeders idempotent', function () {
         ->and(postedJournalsByMonth())->toBe($monthsBefore);
 });
 
-it('keeps every fiscal year of the demo window closed or open as it was before posting', function () {
-    // FY tahun lalu harus kembali closed setelah transaksi bulanan diposting (#571).
+it('keeps FY 2025 closed while FY 2026 and the current fiscal year stay open', function () {
+    $currentYear = (string) now()->year;
+
+    // Tahun historis (sebelum 2026) ditutup; FY 2026 tetap terbuka sebagai basis data demo
+    // dan fixtur 2026, bersama tahun berjalan saat rollover.
     expect(FiscalYear::query()->where('name', '2025')->value('status'))->toBe('closed')
-        ->and(FiscalYear::query()->where('name', '2026')->value('status'))->toBe('open');
+        ->and(FiscalYear::query()->where('name', '2026')->value('status'))->toBe('open')
+        ->and(FiscalYear::query()->where('name', $currentYear)->value('status'))->toBe('open');
 });
 
-it('archives the CoA of the closed prior year and keeps the current year CoA active', function () {
-    $priorYearId = FiscalYear::query()->where('name', '2025')->value('id');
-    $currentYearId = FiscalYear::query()->where('name', '2026')->value('id');
+it('archives the CoA of FY 2025 and keeps the FY 2026 and current year CoAs active', function () {
+    $historicalYearId = FiscalYear::query()->where('name', '2025')->value('id');
+    $baselineYearId = FiscalYear::query()->where('name', '2026')->value('id');
+    $currentYearId = FiscalYear::query()->where('name', (string) now()->year)->value('id');
 
-    expect(DB::table('coa_versions')->where('fiscal_year_id', $priorYearId)->pluck('status')->unique()->all())
+    expect(DB::table('coa_versions')->where('fiscal_year_id', $historicalYearId)->pluck('status')->unique()->all())
         ->toBe(['archived'])
+        ->and(DB::table('coa_versions')->where('fiscal_year_id', $baselineYearId)->where('status', 'active')->exists())
+        ->toBeTrue()
         ->and(DB::table('coa_versions')->where('fiscal_year_id', $currentYearId)->where('status', 'active')->exists())
         ->toBeTrue();
 });
 
-it('closes the prior year once and keeps its period closings unchanged on re-seed', function () {
-    $priorYearId = FiscalYear::query()->where('name', '2025')->value('id');
-    $closingsBefore = DB::table('period_closings')->where('fiscal_year_id', $priorYearId)
+it('closes the historical fiscal year once and keeps its period closings unchanged on re-seed', function () {
+    $historicalYearId = FiscalYear::query()->where('name', '2025')->value('id');
+    $closingsBefore = DB::table('period_closings')->where('fiscal_year_id', $historicalYearId)
         ->orderBy('id')->get(['id', 'status', 'closing_type', 'period_month'])->all();
     $journalsBefore = JournalEntry::query()->count();
 
     seed(DatabaseSeeder::class);
 
-    expect(DB::table('period_closings')->where('fiscal_year_id', $priorYearId)
+    expect(DB::table('period_closings')->where('fiscal_year_id', $historicalYearId)
         ->orderBy('id')->get(['id', 'status', 'closing_type', 'period_month'])->all())
         ->toEqual($closingsBefore)
         ->and(JournalEntry::query()->count())->toBe($journalsBefore);

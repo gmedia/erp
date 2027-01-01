@@ -224,7 +224,7 @@ class CashAdvanceExpenseClaimDemoSeeder extends Seeder
                 'settled_amount' => $definition['settled'],
                 'returned_amount' => $definition['returned'],
                 'purpose' => $definition['purpose'],
-                'payment_account_id' => $this->demoAccountId('11110'),
+                'payment_account_id' => $this->demoAccountId('11110', $date->toDateString()),
                 'status' => $status,
                 'created_by' => $creatorId,
                 ...$this->advanceLifecycle($status, $date, $creatorId),

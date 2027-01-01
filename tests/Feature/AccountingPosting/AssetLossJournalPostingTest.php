@@ -10,9 +10,14 @@ use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class)->group('asset-loss-journal-posting');
+
+// PostAssetLossJournalAction memakai Carbon::now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-06-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 /**
  * @return array{equipment: Account, accumulated: Account, loss: Account}

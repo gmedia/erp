@@ -81,7 +81,7 @@ class PettyCashTransactionDemoSeeder extends Seeder
                 'transaction_date' => $date->toDateString(),
                 'expense_category_id' => $isFunding ? null : ($categories[$definition['category']] ?? null),
                 'department_id' => null,
-                'counterpart_account_id' => $this->demoAccountId($isFunding ? '11110' : '52000'),
+                'counterpart_account_id' => $this->demoAccountId($isFunding ? '11110' : '52000', $date->toDateString()),
                 'amount' => $definition['amount'],
                 'description' => $definition['description'],
                 'status' => $status,

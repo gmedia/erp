@@ -3,6 +3,7 @@
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\Account;
 use App\Models\Branch;
+use App\Models\CoaVersion;
 use App\Models\Employee;
 use App\Models\EmployeeHrProfile;
 use App\Models\Employment;
@@ -261,11 +262,12 @@ test('ensurePayrollAccounts is idempotent and does not overwrite admin mapping',
     $this->seed(CoaSeeder::class);
 
     $countAccounts = fn () => DB::table('accounts')->whereIn('code', ['21210', '21220', '21230', '21240', '52100', '52110', '52120', '52130'])->count();
+    $activeCoaVersions = CoaVersion::query()->where('status', 'active')->count();
     $firstCount = $countAccounts();
 
     $this->seed(CoaSeeder::class);
 
-    expect($countAccounts())->toBe($firstCount)->toBe(8);
+    expect($countAccounts())->toBe($firstCount)->toBe($activeCoaVersions * 8);
 
     $customId = DB::table('settings')->where('key', 'payroll_payable_account_id')->value('value');
     expect($customId)->not->toBeNull();
