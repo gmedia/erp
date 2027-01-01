@@ -42,11 +42,11 @@ class GetReportDefaultFiltersAction
     {
         $fiscalYears = FiscalYear::query()->orderByDesc('start_date')->get();
         $fiscalYear = app(GetPreferredFiscalYearAction::class)->execute($fiscalYears);
-        $periodFiscalYear = $this->periodFiscalYear($fiscalYear);
+        $customer = $this->preferredCustomer();
+        $periodFiscalYear = $this->periodFiscalYear($fiscalYear, $customer);
 
         $budget = $this->preferredBudget($companyId, $fiscalYear?->id);
         $account = $this->preferredAccount($fiscalYear?->id);
-        $customer = $this->preferredCustomer();
 
         return [
             'fiscal_year_id' => $fiscalYear?->id,
@@ -68,17 +68,20 @@ class GetReportDefaultFiltersAction
      * Tahun fiskal untuk rentang tanggal default laporan. Bila tahun fiskal pilihan tidak
      * memuat piutang terbuka (mis. rollover Januari: jurnal berjalan sudah di FY baru,
      * sedangkan invoice terbuka masih di FY sebelumnya), pakai tahun fiskal invoice terbuka
-     * terbaru agar laporan pelanggan default tidak kosong.
+     * terbaru milik pelanggan default agar laporan pelanggan default tidak kosong.
      */
-    private function periodFiscalYear(?FiscalYear $preferred): ?FiscalYear
+    private function periodFiscalYear(?FiscalYear $preferred, ?Customer $customer): ?FiscalYear
     {
         if ($preferred === null) {
             return null;
         }
 
-        $hasOpenInvoiceInPreferred = CustomerInvoice::query()
+        $openInvoicesForCustomer = fn () => CustomerInvoice::query()
             ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
             ->where('amount_due', '>', 0)
+            ->when($customer !== null, fn ($query) => $query->where('customer_id', $customer->id));
+
+        $hasOpenInvoiceInPreferred = $openInvoicesForCustomer()
             ->whereBetween('invoice_date', [
                 $preferred->start_date->toDateString(),
                 $preferred->end_date->toDateString(),
@@ -89,9 +92,7 @@ class GetReportDefaultFiltersAction
             return $preferred;
         }
 
-        $latestOpenInvoiceDate = CustomerInvoice::query()
-            ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
-            ->where('amount_due', '>', 0)
+        $latestOpenInvoiceDate = $openInvoicesForCustomer()
             ->orderByDesc('invoice_date')
             ->value('invoice_date');
 
