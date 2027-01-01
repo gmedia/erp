@@ -78,7 +78,7 @@ function JournalLink({ item }: Readonly<{ item: RevenueRecognitionItem }>) {
 }
 
 /**
- * Drawer pengakuan pendapatan PSAK 72 (cost-to-cost): menampilkan posisi kontrak, mengakui pendapatan periode
+ * Drawer pengakuan pendapatan PSAK 115 (cost-to-cost): menampilkan posisi kontrak, mengakui pendapatan periode
  * (POST) lalu memuat riwayat. Jurnal diposting backend (Dr 21310 maks. saldo + Dr 11410 / Cr 41300).
  */
 export function ProjectRevenueDrawer({

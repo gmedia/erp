@@ -1,4 +1,5 @@
 import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
+import { buildFinancialReportPdfFilters } from '@/components/reports/financial/financialReportPdfFilters';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePdfDownload } from '@/hooks/useDocumentPdf';
@@ -14,6 +15,7 @@ interface FinancialReportExportActionsProps {
     readonly comparisonYearId?: number;
     readonly branchId?: string | null;
     readonly departmentId?: string | null;
+    readonly departmentIds?: readonly string[];
     readonly presentation?: string;
 }
 
@@ -25,20 +27,20 @@ export function FinancialReportExportActions({
     comparisonYearId,
     branchId,
     departmentId,
+    departmentIds,
     presentation,
 }: FinancialReportExportActionsProps) {
     const { t } = useTranslation();
     const endpoint = `/api/reports/${report}/export`;
     const { exporting, exportData } = useExport({ endpoint });
-    const filters: Record<string, string> = {
-        fiscal_year_id: String(selectedYearId),
-        ...(comparisonYearId && {
-            comparison_year_id: String(comparisonYearId),
-        }),
-        ...(branchId && { branch_id: branchId }),
-        ...(departmentId && { department_id: departmentId }),
-        ...(presentation && { presentation }),
-    };
+    const filters = buildFinancialReportPdfFilters({
+        selectedYearId,
+        comparisonYearId,
+        branchId,
+        departmentId,
+        departmentIds,
+        presentation,
+    });
     const basename = [report, presentation, fiscalYearName]
         .filter(Boolean)
         .join('-')

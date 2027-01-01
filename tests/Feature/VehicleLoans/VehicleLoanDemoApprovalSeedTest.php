@@ -41,7 +41,7 @@ it('seeds a two-step demo flow where in_progress means step 1 approved and step 
     $flow = ApprovalFlow::where('code', config('vehicle_loan.approval_flow_code'))->firstOrFail();
     expect(ApprovalFlowStep::where('approval_flow_id', $flow->id)->count())->toBe(2);
 
-    $loan = VehicleLoan::where('code', 'VL-2026-0003')->firstOrFail();
+    $loan = VehicleLoan::where('code', 'VL-' . now()->format('Y') . '-0003')->firstOrFail();
     expect($loan->status)->toBe('in_progress');
 
     $approval = ApprovalRequest::where('approvable_type', VehicleLoan::class)

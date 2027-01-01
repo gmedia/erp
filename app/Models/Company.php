@@ -40,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property bool $is_default
  * @property bool $is_active
  * @property bool $portal_enabled
+ * @property bool|null $sales_backorder_enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Company|null $parentCompany
@@ -118,6 +119,7 @@ class Company extends Model
         'is_default',
         'is_active',
         'portal_enabled',
+        'sales_backorder_enabled',
     ];
 
     /**
@@ -130,6 +132,7 @@ class Company extends Model
         'is_default' => 'boolean',
         'is_active' => 'boolean',
         'portal_enabled' => 'boolean',
+        'sales_backorder_enabled' => 'boolean',
         'base_currency_id' => 'integer',
         'parent_company_id' => 'integer',
         'ownership_percentage' => 'decimal:2',

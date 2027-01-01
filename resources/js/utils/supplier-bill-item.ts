@@ -15,6 +15,10 @@ export const supplierBillItemToFormData = (
     unit_price: Number(item.unit_price || 0),
     discount_percent: Number(item.discount_percent || 0),
     tax_percent: Number(item.tax_percent || 0),
+    tax_rule_id: item.tax_rule_id ? String(item.tax_rule_id) : '',
+    tax_rule_label: item.tax_rule
+        ? `${item.tax_rule.code} - ${item.tax_rule.name}`
+        : '',
     purchase_order_item_id: item.purchase_order_item_id
         ? String(item.purchase_order_item_id)
         : '',
@@ -45,6 +49,8 @@ export const getSupplierBillItemDefaults = (
     unit_price: Number(item?.unit_price || 0),
     discount_percent: Number(item?.discount_percent || 0),
     tax_percent: Number(item?.tax_percent || 0),
+    tax_rule_id: item?.tax_rule_id || '',
+    tax_rule_label: item?.tax_rule_label || '',
     purchase_order_item_id: item?.purchase_order_item_id || '',
     purchase_order_item_label: item?.purchase_order_item_label || '',
     goods_receipt_item_id: item?.goods_receipt_item_id || '',

@@ -66,6 +66,7 @@ export default function IncomeStatement() {
         presentation,
         report: loadedReport,
         computedSections,
+        managementPerformanceMeasures,
         selectedFiscalYear,
         selectedComparisonFiscalYear,
         handleYearChange,
@@ -163,6 +164,8 @@ export default function IncomeStatement() {
                     <Psak118Statement
                         report={psak118Report}
                         showComparison={!!comparisonYearId}
+                        measures={managementPerformanceMeasures}
+                        fiscalYearId={selectedYearId}
                     />
                 </TabsContent>
                 <TabsContent value={STANDARD} className="min-w-0">

@@ -60,6 +60,7 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-audit-logs.md](./user-guide-audit-logs.md) | Audit Log |
 | [user-guide-security-logs.md](./user-guide-security-logs.md) | Log Keamanan |
 | [user-guide-personal-data-requests.md](./user-guide-personal-data-requests.md) | Permintaan Data Pribadi |
+| [user-guide-personal-data-incidents.md](./user-guide-personal-data-incidents.md) | Insiden Data Pribadi |
 | [user-guide-system-health.md](./user-guide-system-health.md) | Kesehatan Sistem |
 | [user-guide-backup.md](./user-guide-backup.md) | Pencadangan & Pemulihan |
 | [user-guide-ai-assistant.md](./user-guide-ai-assistant.md) | Asisten AI |
