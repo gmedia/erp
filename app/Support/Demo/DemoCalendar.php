@@ -35,10 +35,13 @@ final class DemoCalendar
     /**
      * Pengganda nilai dokumen per bulan (kenaikan bertahap tahun ke tahun dan pola musiman).
      *
+     * Indeks 0 dinaikkan agar bulan tertua jendela (Januari saat seed berjalan Januari)
+     * tetap menutup beban tetap bulanan; tanpa itu bulan tersebut menjadi rugi besar.
+     *
      * @var list<float>
      */
     private const VALUE_FACTORS = [
-        0.85, 0.95, 0.90, 1.02, 1.08, 1.00, 0.93, 1.12, 1.18, 1.06, 1.00, 1.22, 1.14,
+        1.50, 0.95, 0.90, 1.02, 1.08, 1.00, 0.93, 1.12, 1.18, 1.06, 1.00, 1.22, 1.14,
     ];
 
     /**

@@ -79,7 +79,7 @@ class CoaSeeder extends Seeder
             $this->seedAccountsRecursive($accounts2026, $coaVersion2026->id);
         }
 
-        $this->ensureModernAccounts($coaVersion2026->id, seedSettings: $currentYear <= 2026);
+        $this->ensureModernAccounts($coaVersion2026->id, seedSettings: true);
 
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
@@ -147,14 +147,15 @@ class CoaSeeder extends Seeder
                     $this->seedAccountsRecursive($this->getAccounts2026(), $coaVersion->id);
                 }
 
-                $this->ensureModernAccounts($coaVersion->id, seedSettings: $year === $currentYear);
+                $this->ensureModernAccounts($coaVersion->id, seedSettings: false);
             }
         }
     }
 
     /**
      * Memastikan seluruh akun fitur modern (aset, pajak, FX, payroll, proyek, POS, konsolidasi, dll.)
-     * tersedia pada versi COA terkait; setting GL hanya diisi untuk COA tahun berjalan bila kosong.
+     * tersedia pada versi COA terkait; setting GL hanya diisi untuk COA 2026 Enhanced bila kosong
+     * (jurnal tahun berikutnya memetakan setting ke kode yang sama lewat ResolveControlAccountAction).
      */
     private function ensureModernAccounts(int $coaVersionId, bool $seedSettings = true): void
     {

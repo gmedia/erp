@@ -6,7 +6,6 @@ use App\Actions\StockMonitor\IndexStockMonitorAction;
 use App\Http\Requests\StockMonitor\IndexStockMonitorRequest;
 use App\Models\Account;
 use App\Models\Budget;
-use App\Models\CoaVersion;
 use App\Models\CustomerInvoice;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
@@ -76,27 +75,27 @@ function invariant(string $name, Closure $check): void
     test($name, $check);
 }
 
+/**
+ * Seluruh akun dengan kode tertentu pada CoA aktif. Saat rollover tahun fiskal ada
+ * lebih dari satu CoA aktif (tahun basis demo + tahun berjalan), jadi saldo dan baris
+ * jurnal dijumlahkan lintas CoA aktif, bukan hanya CoA pertama.
+ *
+ * @return list<int>
+ */
+function activeCoaAccountIds(string $code): array
+{
+    return Account::query()
+        ->where('code', $code)
+        ->whereHas('coaVersion', fn ($query) => $query->where('status', 'active'))
+        ->orderBy('id')
+        ->pluck('id')
+        ->map(fn ($id): int => (int) $id)
+        ->all();
+}
+
 function activeCoaAccountId(string $code): ?int
 {
-    $fiscalYear = FiscalYear::query()->where('status', 'open')->first();
-
-    if (! $fiscalYear) {
-        return null;
-    }
-
-    $coaVersion = CoaVersion::query()
-        ->where('fiscal_year_id', $fiscalYear->id)
-        ->orderByRaw("CASE status WHEN 'active' THEN 0 ELSE 1 END")
-        ->first();
-
-    if (! $coaVersion) {
-        return null;
-    }
-
-    return Account::query()
-        ->where('coa_version_id', $coaVersion->id)
-        ->where('code', $code)
-        ->value('id');
+    return activeCoaAccountIds($code)[0] ?? null;
 }
 
 function postedBalance(int $accountId, bool $debitNormal): float
@@ -106,6 +105,28 @@ function postedBalance(int $accountId, bool $debitNormal): float
         ->where('journal_entries.status', 'posted')
         ->where('journal_entries.book_code', 'STATUTORY')
         ->where('journal_entry_lines.account_id', $accountId)
+        ->selectRaw('COALESCE(SUM(journal_entry_lines.debit), 0) as debit, COALESCE(SUM(journal_entry_lines.credit), 0) as credit')
+        ->first();
+
+    $debit = (float) ($row->debit ?? 0);
+    $credit = (float) ($row->credit ?? 0);
+
+    return $debitNormal ? $debit - $credit : $credit - $debit;
+}
+
+/**
+ * Saldo GL posted satu kode akun, dijumlahkan lintas CoA aktif.
+ */
+function postedBalanceForCode(string $code, bool $debitNormal): float
+{
+    $row = DB::table('journal_entry_lines')
+        ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+        ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
+        ->join('coa_versions', 'coa_versions.id', '=', 'accounts.coa_version_id')
+        ->where('journal_entries.status', 'posted')
+        ->where('journal_entries.book_code', 'STATUTORY')
+        ->where('coa_versions.status', 'active')
+        ->where('accounts.code', $code)
         ->selectRaw('COALESCE(SUM(journal_entry_lines.debit), 0) as debit, COALESCE(SUM(journal_entry_lines.credit), 0) as credit')
         ->first();
 
@@ -238,11 +259,8 @@ invariant('W7-02 receipt, credit note and payment allocations match settled amou
 
 // W7-02 — GL control accounts equal the open subledger balances.
 invariant('W7-02 GL receivable and payable control accounts equal open subledger balances', function () {
-    $receivableId = activeCoaAccountId('11200');
-    $payableId = activeCoaAccountId('21100');
-
-    expect($receivableId)->not->toBeNull('Active COA must expose account 11200');
-    expect($payableId)->not->toBeNull('Active COA must expose account 21100');
+    expect(activeCoaAccountIds('11200'))->not->toBeEmpty('Active COA must expose account 11200');
+    expect(activeCoaAccountIds('21100'))->not->toBeEmpty('Active COA must expose account 21100');
 
     $openReceivable = (float) DB::table('customer_invoices')
         ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
@@ -253,9 +271,9 @@ invariant('W7-02 GL receivable and payable control accounts equal open subledger
         ->where('amount_due', '>', 0)
         ->sum('amount_due');
 
-    expect(round(postedBalance((int) $receivableId, true), 2))
+    expect(round(postedBalanceForCode('11200', true), 2))
         ->toBe(round($openReceivable, 2), 'GL 11200 must equal the sum of open customer invoice amounts due');
-    expect(round(postedBalance((int) $payableId, false), 2))
+    expect(round(postedBalanceForCode('21100', false), 2))
         ->toBe(round($openPayable, 2), 'GL 21100 must equal the sum of open supplier bill amounts due');
 });
 
@@ -631,11 +649,11 @@ invariant('T6C-POS-PR14 POS approved shortage shift posts the 52220 cash shortag
         ->and((int) $shift->approved_variance_by_user_id)->not->toBe((int) $shift->cashier_user_id)
         ->and((int) $shift->approved_variance_by_user_id)->not->toBe((int) $shift->closed_by_user_id);
 
-    $shortageAccountId = activeCoaAccountId('52220');
-    $drawerAccountId = activeCoaAccountId('11140');
+    $shortageAccountIds = activeCoaAccountIds('52220');
+    $drawerAccountIds = activeCoaAccountIds('11140');
 
-    expect($shortageAccountId)->not->toBeNull('Active COA must expose POS cash shortage account 52220');
-    expect($drawerAccountId)->not->toBeNull('Active COA must expose POS cash drawer account 11140');
+    expect($shortageAccountIds)->not->toBeEmpty('Active COA must expose POS cash shortage account 52220');
+    expect($drawerAccountIds)->not->toBeEmpty('Active COA must expose POS cash drawer account 11140');
 
     $journalId = DB::table('journal_entries')
         ->where('source_type', PosShift::class)
@@ -646,15 +664,17 @@ invariant('T6C-POS-PR14 POS approved shortage shift posts the 52220 cash shortag
 
     expect($journalId)->not->toBeNull('Approved shortage must post a cash variance journal');
 
-    $lines = DB::table('journal_entry_lines')
+    $shortageDebit = (float) DB::table('journal_entry_lines')
         ->where('journal_entry_id', $journalId)
-        ->selectRaw('account_id, COALESCE(SUM(debit), 0) as debit, COALESCE(SUM(credit), 0) as credit')
-        ->groupBy('account_id')
-        ->get()
-        ->keyBy('account_id');
+        ->whereIn('account_id', $shortageAccountIds)
+        ->sum('debit');
+    $drawerCredit = (float) DB::table('journal_entry_lines')
+        ->where('journal_entry_id', $journalId)
+        ->whereIn('account_id', $drawerAccountIds)
+        ->sum('credit');
 
-    expect(round((float) ($lines->get($shortageAccountId)->debit ?? 0), 2))->toBe(60000.0)
-        ->and(round((float) ($lines->get($drawerAccountId)->credit ?? 0), 2))->toBe(60000.0);
+    expect(round($shortageDebit, 2))->toBe(60000.0)
+        ->and(round($drawerCredit, 2))->toBe(60000.0);
 });
 
 invariant('T6C-POS-PR14 POS refunds enforce segregation of duties', function () {
@@ -720,14 +740,12 @@ invariant('T6C-POS-PR14 POS stock variances cover both reconciliation modes', fu
 });
 
 invariant('T6C-POS-PR14 GL 21160 equals pending POS variance provisional COGS', function () {
-    $clearingAccountId = activeCoaAccountId('21160');
-
-    expect($clearingAccountId)->not->toBeNull('Active COA must expose POS clearing account 21160');
+    expect(activeCoaAccountIds('21160'))->not->toBeEmpty('Active COA must expose POS clearing account 21160');
 
     $pending = (float) PosStockVariance::query()
         ->where('status', PosStockVariance::STATUS_PENDING_REVIEW)
         ->sum('provisional_cogs_amount');
-    $gl = postedBalance((int) $clearingAccountId, false);
+    $gl = postedBalanceForCode('21160', false);
 
     expect(round($gl, 2))->toBe(
         round($pending, 2),
@@ -737,10 +755,8 @@ invariant('T6C-POS-PR14 GL 21160 equals pending POS variance provisional COGS', 
 
 // W7-04 / #495 — nilai kartu stok + barang dalam perjalanan = GL persediaan + GL in-transit.
 invariant('W7-04 inventory valuation equals GL inventory account', function () {
-    $inventoryAccountId = activeCoaAccountId('11300');
-    $inTransitAccountId = activeCoaAccountId('11310');
-    expect($inventoryAccountId)->not->toBeNull('Active COA must expose account 11300');
-    expect($inTransitAccountId)->not->toBeNull('Active COA must expose account 11310');
+    expect(activeCoaAccountIds('11300'))->not->toBeEmpty('Active COA must expose account 11300');
+    expect(activeCoaAccountIds('11310'))->not->toBeEmpty('Active COA must expose account 11310');
 
     $movements = DB::table('stock_movements')
         ->orderBy('product_id')
@@ -773,7 +789,7 @@ invariant('W7-04 inventory valuation equals GL inventory account', function () {
 
     // #495: barang dalam perjalanan punya akun sendiri (11310), jadi invarian
     // membandingkan GL persediaan + in-transit dengan kartu + in-transit.
-    $glTotal = postedBalance((int) $inventoryAccountId, true) + postedBalance((int) $inTransitAccountId, true);
+    $glTotal = postedBalanceForCode('11300', true) + postedBalanceForCode('11310', true);
 
     expect(round($glTotal, 2))
         ->toBe(round($valuation + $inTransit, 2), 'GL 11300 + 11310 must equal stock movement valuation plus goods in transit');
@@ -782,10 +798,9 @@ invariant('W7-04 inventory valuation equals GL inventory account', function () {
 // W7-04 — invarian 11300 harus menangkap kehilangan jurnal selisih transfer dan
 // barang in_transit yang tidak tercatat di GL (issue #357 review PR #384 butir 2).
 test('W7-04 11300 invariant fails when a transfer shortage journal is removed', function () {
-    $inventoryAccountId = activeCoaAccountId('11300');
-    $inTransitAccountId = activeCoaAccountId('11310');
+    $inTransitAccountIds = activeCoaAccountIds('11310');
 
-    expect($inTransitAccountId)->not->toBeNull('Active COA must expose account 11310');
+    expect($inTransitAccountIds)->not->toBeEmpty('Active COA must expose account 11310');
 
     $shortageJournalIds = DB::table('journal_entries')
         ->where('source_type', StockTransfer::class)
@@ -798,7 +813,7 @@ test('W7-04 11300 invariant fails when a transfer shortage journal is removed', 
     // sebesar selisih, sementara kartu stok tidak berubah, jadi invarian harus merah.
     DB::table('journal_entry_lines')
         ->whereIn('journal_entry_id', $shortageJournalIds)
-        ->where('account_id', $inTransitAccountId)
+        ->whereIn('account_id', $inTransitAccountIds)
         ->delete();
 
     $valuation = 0.0;
@@ -824,7 +839,7 @@ test('W7-04 11300 invariant fails when a transfer shortage journal is removed', 
         ->selectRaw('COALESCE(SUM(stock_transfer_items.quantity * stock_transfer_items.unit_cost), 0) as value')
         ->value('value');
 
-    $glTotal = postedBalance((int) $inventoryAccountId, true) + postedBalance((int) $inTransitAccountId, true);
+    $glTotal = postedBalanceForCode('11300', true) + postedBalanceForCode('11310', true);
 
     expect(round($glTotal, 2))
         ->not->toBe(round($valuation + $inTransit, 2), 'Invarian 11300 harus merah saat jurnal kekurangan hilang');
@@ -1302,14 +1317,11 @@ invariant('W7-05 asset book value equals cost minus accumulated depreciation', f
 
 // W7-05 — GL equipment net of accumulated depreciation equals the in-service register.
 invariant('W7-05 GL equipment minus accumulated depreciation equals in-service book value', function () {
-    $equipmentId = activeCoaAccountId('12100');
-    $accumulatedId = activeCoaAccountId('12200');
+    expect(activeCoaAccountIds('12100'))->not->toBeEmpty('Active COA must expose account 12100');
+    expect(activeCoaAccountIds('12200'))->not->toBeEmpty('Active COA must expose account 12200');
 
-    expect($equipmentId)->not->toBeNull('Active COA must expose account 12100');
-    expect($accumulatedId)->not->toBeNull('Active COA must expose account 12200');
-
-    $glEquipment = postedBalance((int) $equipmentId, true);
-    $glAccumulated = postedBalance((int) $accumulatedId, false);
+    $glEquipment = postedBalanceForCode('12100', true);
+    $glAccumulated = postedBalanceForCode('12200', false);
 
     $registerBookValue = (float) DB::table('assets')
         ->whereIn('status', ['active', 'maintenance'])
@@ -1331,8 +1343,11 @@ invariant('#442 disposed and lost assets carry one posted release journal', func
 
     expect($assets)->not->toBeEmpty('Demo data must include disposed or lost assets');
 
-    $equipmentId = activeCoaAccountId('12100');
-    $accumulatedId = activeCoaAccountId('12200');
+    $equipmentIds = activeCoaAccountIds('12100');
+    $accumulatedIds = activeCoaAccountIds('12200');
+
+    expect($equipmentIds)->not->toBeEmpty('Active COA must expose account 12100');
+    expect($accumulatedIds)->not->toBeEmpty('Active COA must expose account 12200');
 
     foreach ($assets as $asset) {
         $prefix = $asset->status === 'disposed' ? 'DISP-' : 'LOSS-';
@@ -1357,7 +1372,7 @@ invariant('#442 disposed and lost assets carry one posted release journal', func
 
         $credit = (float) DB::table('journal_entry_lines')
             ->where('journal_entry_id', $journals[0]->id)
-            ->where('account_id', $equipmentId)
+            ->whereIn('account_id', $equipmentIds)
             ->sum('credit');
 
         expect(round($credit, 2))
@@ -1365,7 +1380,7 @@ invariant('#442 disposed and lost assets carry one posted release journal', func
 
         $debitAccumulated = (float) DB::table('journal_entry_lines')
             ->where('journal_entry_id', $journals[0]->id)
-            ->where('account_id', $accumulatedId)
+            ->whereIn('account_id', $accumulatedIds)
             ->sum('debit');
 
         expect(round($debitAccumulated, 2))
@@ -2570,7 +2585,11 @@ invariant('W7-18 fiscal year 2025 has sales, expenses and depreciation in every 
 
     $months = demoWindowMonthsInFiscalYear($fiscalYear);
 
-    expect($months)->not->toBeEmpty('Jendela demo harus memuat setidaknya satu bulan pada FY2025');
+    if ($months === []) {
+        // FY2025 sudah sepenuhnya di luar jendela 13 bulan (mis. seed Januari 2027):
+        // tidak ada bulan demo FY2025 yang perlu diperiksa.
+        return;
+    }
 
     foreach ($months as $month) {
         $start = $month->copy()->startOfMonth()->toDateString();
@@ -2649,6 +2668,12 @@ invariant('W7-18 annual closing entry posts the fiscal year result to retained e
 
     expect($fiscalYear)->not->toBeNull('Demo data must include fiscal year 2025');
 
+    if (demoWindowMonthsInFiscalYear($fiscalYear) === []) {
+        // FY2025 di luar jendela demo (mis. seed Januari 2027): tidak ada laba/rugi FY2025
+        // yang ditutup, sehingga jurnal penutup tahunan wajar tanpa baris ekuitas.
+        return;
+    }
+
     $closing = DB::table('journal_entries')
         ->where('fiscal_year_id', $fiscalYear->id)
         ->where('journal_type', 'closing')
@@ -2674,6 +2699,11 @@ invariant('W7-18 accumulated depreciation is credit and paid-in capital is posit
         $fiscalYear = FiscalYear::query()->where('name', $year)->first();
 
         expect($fiscalYear)->not->toBeNull("Demo data must include fiscal year {$year}");
+
+        if (demoWindowMonthsInFiscalYear($fiscalYear) === []) {
+            // Tahun di luar jendela 13 bulan tidak punya aktivitas demo untuk diperiksa.
+            continue;
+        }
 
         foreach (['12200' => 'Akumulasi penyusutan', '31000' => 'Modal disetor'] as $code => $label) {
             $row = DB::table('journal_entry_lines')
@@ -2781,11 +2811,11 @@ invariant('W7-18 current fiscal year demo net margin is between 10 and 20 percen
 });
 
 // #603 review host 2026-11-28 — beban operasional tidak boleh seragam/terlalu rendah dan
-// beban November tidak boleh anjlok karena penyusutan bulan berjalan tidak diposting.
-invariant('W7-18 current fiscal year November expense and depreciation are not missing', function () {
-    $fiscalYear = FiscalYear::query()->where('status', 'open')->first();
+// beban bulan berjalan tidak boleh anjlok karena penyusutan bulan berjalan tidak diposting.
+invariant('W7-18 current fiscal year current month expense and depreciation are not missing', function () {
+    $fiscalYear = DemoCalendar::currentFiscalYear();
 
-    expect($fiscalYear)->not->toBeNull('Demo data must leave the current fiscal year open');
+    expect($fiscalYear)->not->toBeNull('Demo data must include the current fiscal year');
 
     $rows = DB::table('journal_entry_lines')
         ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
@@ -2802,15 +2832,15 @@ invariant('W7-18 current fiscal year November expense and depreciation are not m
     expect($rows)->not->toBeEmpty('Demo data must include current fiscal year expenses');
 
     $byMonth = $rows->mapWithKeys(fn ($row): array => [$row->ym => (float) $row->expense]);
-    $november = $byMonth->get(now()->format('Y-m'));
+    $currentMonth = $byMonth->get(now()->format('Y-m'));
 
-    expect($november)->not->toBeNull('Beban bulan berjalan harus terisi')
-        ->and($november)->toBeGreaterThanOrEqual(
+    expect($currentMonth)->not->toBeNull('Beban bulan berjalan harus terisi')
+        ->and($currentMonth)->toBeGreaterThanOrEqual(
             $byMonth->average() * 0.8,
             'Beban bulan berjalan tidak boleh anjlok jauh di bawah rata-rata',
         );
 
-    $novemberDepreciation = (float) DB::table('journal_entry_lines')
+    $currentMonthDepreciation = (float) DB::table('journal_entry_lines')
         ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
         ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
         ->where('journal_entries.status', 'posted')
@@ -2824,7 +2854,7 @@ invariant('W7-18 current fiscal year November expense and depreciation are not m
         ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as amount')
         ->value('amount');
 
-    expect($novemberDepreciation)->toBeGreaterThan(0.0, 'Penyusutan bulan berjalan harus terposting');
+    expect($currentMonthDepreciation)->toBeGreaterThan(0.0, 'Penyusutan bulan berjalan harus terposting');
 });
 
 // #603 butir 1 — jurnal berulang punya riwayat run bulanan untuk seluruh jendela 13 bulan,
@@ -2868,9 +2898,9 @@ invariant('W7-18 monthly recurring journals have 13 posted runs across the demo 
 
 // #603 butir 2 — anggaran tahun berjalan punya baris per akun/periode dengan tiga status variance.
 invariant('W7-18 current year budget produces within, warning and over variance statuses', function () {
-    $fiscalYear = FiscalYear::query()->where('status', 'open')->first();
+    $fiscalYear = DemoCalendar::currentFiscalYear();
 
-    expect($fiscalYear)->not->toBeNull('Demo data must leave the current fiscal year open');
+    expect($fiscalYear)->not->toBeNull('Demo data must include the current fiscal year');
 
     $budget = Budget::query()
         ->where('fiscal_year_id', $fiscalYear->id)
@@ -2891,7 +2921,7 @@ invariant('W7-18 current year budget produces within, warning and over variance 
 // #603 butir 3 — peminjaman kendaraan tersebar di jendela demo dan tetap mencakup semua stage.
 // #603 sub-langkah 3 — kode VL-2026-* harus konsisten dengan tahun tanggal permintaannya,
 // sehingga seluruh tanggal peminjaman demo jatuh di tahun berjalan (2026).
-invariant('W7-18 vehicle loans spread across the current year with every stage', function () {
+invariant('W7-18 vehicle loans spread across the demo window with every stage', function () {
     $loans = DB::table('vehicle_loans')->get(['code', 'status', 'start_at']);
 
     expect($loans)->toHaveCount(9, 'Demo harus memuat sembilan peminjaman kendaraan');
@@ -2909,15 +2939,15 @@ invariant('W7-18 vehicle loans spread across the current year with every stage',
         'returned',
     ]);
 
-    $currentYear = now()->format('Y');
+    $windowMonths = collect(DemoCalendar::months())
+        ->map(fn ($month): string => $month->format('Y-m'))
+        ->all();
 
     foreach ($loans as $loan) {
-        expect(Carbon::parse($loan->start_at)->format('Y'))->toBe(
-            $currentYear,
-            "Tanggal peminjaman {$loan->code} harus di tahun {$currentYear} agar konsisten dengan kodenya",
-        );
+        $year = Carbon::parse($loan->start_at)->format('Y');
+
         expect($loan->code)->toStartWith(
-            'VL-' . $currentYear . '-',
+            'VL-' . $year . '-',
             "Kode peminjaman {$loan->code} harus konsisten dengan tahun tanggalnya",
         );
     }
@@ -2928,9 +2958,12 @@ invariant('W7-18 vehicle loans spread across the current year with every stage',
         ->sort()
         ->values();
 
-    expect($months->first())->toStartWith($currentYear . '-', 'Peminjaman tertua harus di tahun berjalan')
-        ->and($months->last())->toBe(now()->format('Y-m'), 'Peminjaman terbaru harus di bulan berjalan')
+    expect($months->last())->toBe(now()->format('Y-m'), 'Peminjaman terbaru harus di bulan berjalan')
         ->and($months->count())->toBeGreaterThanOrEqual(5, 'Peminjaman harus tersebar di beberapa bulan');
+
+    foreach ($months as $month) {
+        expect(in_array($month, $windowMonths, true))->toBeTrue("Bulan peminjaman {$month} harus di dalam jendela demo");
+    }
 });
 
 // #603 review host 2026-11-28 — sebagian besar piutang/utang lunas tepat waktu; hanya

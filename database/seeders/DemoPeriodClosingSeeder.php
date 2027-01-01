@@ -34,10 +34,12 @@ class DemoPeriodClosingSeeder extends Seeder
 
     public function run(): void
     {
-        $currentYearStart = now()->startOfYear()->toDateString();
+        // Pertahankan FY 2026 tetap terbuka sebagai basis data demo & fixture yang masih
+        // bertanggal di 2026; hanya tutup tahun fiskal historis sebelum 2026 (FY 2025).
+        $closingCutoff = min('2026-01-01', now()->startOfYear()->toDateString());
 
         $fiscalYears = FiscalYear::query()
-            ->where('end_date', '<', $currentYearStart)
+            ->where('end_date', '<', $closingCutoff)
             ->orderBy('start_date')
             ->get();
 

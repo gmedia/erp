@@ -39,6 +39,10 @@ use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('wms');
 
+// Pembatalan landed cost memposting jurnal pembalik bertanggal now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-01-20 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
+
 /**
  * Setiap tes membuat datanya sendiri (mandiri). Tidak bergantung pada data tes lain.
  */
