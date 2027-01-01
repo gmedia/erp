@@ -347,3 +347,110 @@ test('arah kertas bawaan perender tetap potret', function () {
     expect($renderer->render('pdf.financial-report', $data))->toContain(FIN_PDF_PORTRAIT)
         ->and($renderer->render('pdf.financial-report', $data, 'landscape'))->toContain(FIN_PDF_LANDSCAPE);
 });
+
+test('pdf laba rugi per departemen hanya mencetak kolom departemen terpilih dengan total keseluruhan yang konsisten', function () {
+    $filters = [
+        'fiscal_year_id' => $this->yearId,
+        'department_ids' => [$this->world['retail']->id, 'none'],
+    ];
+
+    $enText = finPdfText('profit-loss-by-department', $filters, 'en');
+    expect($enText)->toContain(
+        'Department Divisi Ritel, Without Department',
+        'Divisi Ritel',
+        'Without Department',
+        'Overall Total',
+        '41000 Penjualan Barang 4.500.000,75 - 4.500.000,75',
+        '42000 Pendapatan Jasa - - 2.000.000',
+        'Total Revenue 4.500.000,75 - 6.500.000,75',
+        'Total Expense 1.800.000,10 5.250.000 7.050.000,10',
+        'Net Income 2.700.000,65 -5.250.000 -549.999,35',
+    )->not->toContain('Divisi Proyek');
+
+    $idText = finPdfText('profit-loss-by-department', $filters, 'id');
+    expect($idText)->toContain(
+        'Departemen Divisi Ritel, Tanpa Departemen',
+        'Tanpa Departemen',
+        'Total Keseluruhan',
+    )->not->toContain('Divisi Proyek');
+});
+
+test('pdf laba rugi per departemen tanpa pilihan atau dengan array kosong tetap mencetak semua kolom', function () {
+    $emptyFilters = ['fiscal_year_id' => $this->yearId, 'department_ids' => []];
+    $screen = finPdfScreen('profit-loss-by-department', ['fiscal_year_id' => $this->yearId]);
+    $expected = finPdfExpectedRows('profit-loss-by-department', $screen);
+    $text = finPdfText('profit-loss-by-department', $emptyFilters);
+
+    expect($text)->toContain(
+        'Divisi Proyek',
+        'Divisi Ritel',
+        'Without Department',
+        'Code Account Name Divisi Proyek Divisi Ritel Without Department Total',
+        ...$expected,
+    )->not->toContain('Overall Total');
+});
+
+test('pdf laba rugi per departemen menolak id departemen lintas perusahaan atau tidak valid dengan 422', function () {
+    $otherCompany = Company::factory()->create(['name' => 'PT Tetangga Contoh']);
+    $otherBranch = Branch::factory()->create(['company_id' => $otherCompany->id]);
+    $otherDept = Department::factory()->create(['name' => 'Divisi Tetangga']);
+    finPdfPost($this->world['current'], '11100', '41000', '500000.00', $otherBranch, $otherDept, $otherCompany);
+
+    $idleDept = Department::factory()->create(['name' => 'Divisi Kosong']);
+
+    finPdfDownload('profit-loss-by-department', [
+        'fiscal_year_id' => $this->yearId,
+        'department_ids' => [$otherDept->id],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['department_ids.0']);
+
+    finPdfDownload('profit-loss-by-department', [
+        'fiscal_year_id' => $this->yearId,
+        'department_ids' => [$idleDept->id],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['department_ids.0']);
+
+    finPdfDownload('profit-loss-by-department', [
+        'fiscal_year_id' => $this->yearId,
+        'department_ids' => [999999],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['department_ids.0']);
+
+    finPdfDownload('profit-loss-by-department', [
+        'fiscal_year_id' => $this->yearId,
+        'department_ids' => ['invalid'],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['department_ids.0']);
+});
+
+test('pdf laba rugi per departemen melebihi batas 10000 sel mengembalikan 422 report.pdf_too_large dan lolos saat kolom dipersempit', function () {
+    foreach (range(1, 8) as $number) {
+        $department = Department::factory()->create(['name' => sprintf('Unit Batas %02d', $number)]);
+        finPdfPost($this->world['current'], '11100', '41000', "{$number}00000.00", $this->world['north'], $department);
+    }
+
+    $coaId = $this->world['current']['accounts']['50000']->coa_version_id;
+    $row = Account::factory()->make(['coa_version_id' => $coaId, 'type' => 'expense', 'normal_balance' => 'debit'])->getAttributes();
+    foreach (array_chunk(range(1, 800), 400) as $numbers) {
+        Account::query()->insert(array_map(fn (int $number): array => [
+            ...$row, 'ulid' => (string) Str::ulid(), 'code' => "X{$number}", 'name' => "Beban {$number}",
+        ], $numbers));
+    }
+
+    // 800+ akun x 14 kolom (kode, nama, 11 departemen, total) > 10.000 sel -> ditolak.
+    finPdfDownload('profit-loss-by-department', ['fiscal_year_id' => $this->yearId], 'en')
+        ->assertUnprocessable()
+        ->assertExactJson([
+            'message' => 'This report is too large for a PDF. Use Export to download it as an Excel file.',
+            'error_code' => 'report.pdf_too_large',
+        ]);
+
+    finPdfDownload('profit-loss-by-department', ['fiscal_year_id' => $this->yearId], 'id')
+        ->assertUnprocessable()
+        ->assertExactJson([
+            'message' => 'Laporan ini terlalu besar untuk PDF. Gunakan Ekspor untuk mengunduhnya sebagai berkas Excel.',
+            'error_code' => 'report.pdf_too_large',
+        ]);
+
+    // Memilih 2 departemen menurunkan jumlah sel (~800+ x 5 = ~4.000 sel <= 10.000) -> berhasil.
+    finPdfDownload('profit-loss-by-department', [
+        'fiscal_year_id' => $this->yearId,
+        'department_ids' => [$this->world['retail']->id, $this->world['project']->id],
+    ])->assertOk();
+});

@@ -44,6 +44,7 @@ export interface Company {
     is_active: boolean;
     portal_enabled: boolean;
     budget_control_mode: BudgetControlMode;
+    sales_backorder_enabled: boolean | null;
     branches_count?: number;
     subsidiaries_count?: number;
     created_at: string | null;
@@ -66,6 +67,7 @@ export interface CompanyPayload {
     is_active: boolean;
     portal_enabled: boolean;
     budget_control_mode: BudgetControlMode;
+    sales_backorder_enabled: boolean | null;
     logo_upload_id?: string;
     address: string | null;
     phone: string | null;

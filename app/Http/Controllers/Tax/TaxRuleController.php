@@ -74,6 +74,10 @@ class TaxRuleController extends Controller
             $query->where('is_withholding', $request->boolean('is_withholding'));
         }
 
+        if ($request->filled('exclude_tax_type') && is_string($request->query('exclude_tax_type'))) {
+            $query->where('tax_type', '!=', $request->query('exclude_tax_type'));
+        }
+
         return TaxRuleResource::collection($query->paginate($this->taxMasterPerPage($request)))->response();
     }
 

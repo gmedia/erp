@@ -23,6 +23,8 @@
     "form_fields.companies.signature_hint": "PNG, JPG, WebP, or SVG up to 2 MB. SVG files over 256 KB are not printed.",
     "form_fields.companies.signature_attached": "A signature is already attached. Upload a new file to replace it.",
     "form_fields.companies.clear_pdf_signature": "Remove the current signature",
+    "form_fields.companies.section_sales": "Sales settings",
+    "form_fields.companies.sales_backorder_enabled": "Sales backorders",
     "page.companies.signature_attached": "Attached",
     "page.companies.signature_missing": "Not attached",
     "form_fields.companies.section_budget_control": "Purchasing budget control",

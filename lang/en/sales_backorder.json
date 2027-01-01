@@ -1,8 +1,12 @@
 {
     "sales_backorder.delivery_exceeds_available": "Only :available of :product can be sent for now. Reduce the quantity or wait for more stock.",
+    "sales_backorder.ui.company_hint": "Override the installation-wide backorder setting for this company, or inherit the global default.",
     "sales_backorder.ui.description": "Decide what happens when a sales order is confirmed for more than the available stock.",
     "sales_backorder.ui.enabled": "Accept orders beyond available stock",
     "sales_backorder.ui.enabled_hint": "Available stock is reserved and the rest is recorded as a shortage. When stock arrives, the oldest order is filled first. When off, such orders cannot be confirmed.",
+    "sales_backorder.ui.mode_disabled": "Disabled (require available stock)",
+    "sales_backorder.ui.mode_enabled": "Enabled (accept beyond stock)",
+    "sales_backorder.ui.mode_inherit": "Inherit global setting",
     "sales_backorder.ui.save_failed": "The sales settings could not be saved. Try again.",
     "sales_backorder.ui.shortage": "Shortage",
     "sales_backorder.ui.tab": "Sales",

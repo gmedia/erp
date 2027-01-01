@@ -12,6 +12,7 @@ use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\SupplierBill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\postJson;
@@ -24,6 +25,9 @@ uses(RefreshDatabase::class)->group('issue-437');
  * mengurangi sisa dokumen, dan batal mengembalikan semuanya. Tanpa akun di COA: 422.
  */
 beforeEach(function () {
+    // Pembatalan receipt/payment memakai now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+    Carbon::setTestNow('2026-03-15 09:00:00');
+
     Sanctum::actingAs(createTestUserWithPermissions([
         'ar_receipt', 'ar_receipt.edit', 'ar_receipt.create',
         'ap_payment', 'ap_payment.edit', 'ap_payment.create',
@@ -36,6 +40,8 @@ beforeEach(function () {
         'status' => 'open',
     ]);
 });
+
+afterEach(fn () => Carbon::setTestNow());
 
 function issue437Coa(bool $withDiscountAccounts = true): CoaVersion
 {

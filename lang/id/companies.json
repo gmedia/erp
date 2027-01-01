@@ -23,6 +23,8 @@
     "form_fields.companies.signature_hint": "PNG, JPG, WebP, atau SVG maksimal 2 MB. Berkas SVG di atas 256 KB tidak dicetak.",
     "form_fields.companies.signature_attached": "Tanda tangan sudah terpasang. Unggah berkas baru untuk menggantinya.",
     "form_fields.companies.clear_pdf_signature": "Hapus tanda tangan saat ini",
+    "form_fields.companies.section_sales": "Pengaturan penjualan",
+    "form_fields.companies.sales_backorder_enabled": "Pesanan melebihi stok",
     "page.companies.signature_attached": "Terpasang",
     "page.companies.signature_missing": "Belum ada",
     "form_fields.companies.section_budget_control": "Kontrol anggaran pembelian",

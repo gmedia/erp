@@ -55,6 +55,7 @@ abstract class AbstractCompanyRequest extends AuthorizedFormRequest
             'is_active' => ['sometimes', 'required', 'boolean'],
             'portal_enabled' => ['sometimes', 'required', 'boolean'],
             'budget_control_mode' => ['sometimes', 'bail', 'required', 'string', Rule::in(Company::BUDGET_CONTROL_MODES)],
+            'sales_backorder_enabled' => ['sometimes', 'nullable', 'boolean'],
             'logo_upload_id' => ['nullable', 'bail', new UploadTokenRule(self::LOGO_PURPOSE), SafeSvgRule::forUploadToken()],
             'address' => ['nullable', 'bail', 'string', 'max:1000'],
             'phone' => ['nullable', 'bail', 'string', 'max:50'],

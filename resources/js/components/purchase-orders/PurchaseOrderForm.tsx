@@ -82,6 +82,8 @@ const createEmptyPurchaseOrderItem =
         unit_price: 0,
         discount_percent: 0,
         tax_percent: 0,
+        tax_rule_id: '',
+        tax_rule_label: '',
         notes: '',
     });
 
@@ -138,6 +140,10 @@ const getPurchaseOrderFormDefaults = (
                   unit_price: Number(it.unit_price || 0),
                   discount_percent: Number(it.discount_percent || 0),
                   tax_percent: Number(it.tax_percent || 0),
+                  tax_rule_id: it.tax_rule_id ? String(it.tax_rule_id) : '',
+                  tax_rule_label: it.tax_rule
+                      ? `${it.tax_rule.code} - ${it.tax_rule.name}`
+                      : '',
                   notes: it.notes || '',
               }))
             : [],
@@ -574,6 +580,9 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
                                                             },
                                                         )}
                                                         %
+                                                        {purchaseOrderItem.tax_rule_label
+                                                            ? ` (${purchaseOrderItem.tax_rule_label})`
+                                                            : ''}
                                                     </StackedItemField>
                                                     <StackedItemField
                                                         label={fl(
@@ -711,14 +720,23 @@ export const PurchaseOrderForm = memo<PurchaseOrderFormProps>(
                                                             )}
                                                         </TableCell>
                                                         <TableCell>
-                                                            {formatNumberByRegionalSettings(
-                                                                purchaseOrderItem.tax_percent ??
-                                                                    0,
-                                                                {
-                                                                    locale: FORMAT_LOCALE,
-                                                                    minimumFractionDigits: 0,
-                                                                    maximumFractionDigits: 2,
-                                                                },
+                                                            <div>
+                                                                {formatNumberByRegionalSettings(
+                                                                    purchaseOrderItem.tax_percent ??
+                                                                        0,
+                                                                    {
+                                                                        locale: FORMAT_LOCALE,
+                                                                        minimumFractionDigits: 0,
+                                                                        maximumFractionDigits: 2,
+                                                                    },
+                                                                )}
+                                                            </div>
+                                                            {purchaseOrderItem.tax_rule_label && (
+                                                                <div className="text-xs text-muted-foreground">
+                                                                    {
+                                                                        purchaseOrderItem.tax_rule_label
+                                                                    }
+                                                                </div>
                                                             )}
                                                         </TableCell>
                                                         <TableCell>

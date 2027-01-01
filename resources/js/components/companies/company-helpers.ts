@@ -5,7 +5,10 @@ import {
     type CompanyPayload,
     type ConsolidationMethod,
 } from '@/types/company';
-import { type CompanyFormData } from '@/utils/company-schemas';
+import {
+    type CompanyFormData,
+    type SalesBackorderMode,
+} from '@/utils/company-schemas';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 
 export const COMPANIES_API = '/api/companies';
@@ -35,6 +38,24 @@ export function companyOptionLabel(item: {
     return `${item.code} — ${item.name}`;
 }
 
+export function toSalesBackorderMode(
+    value?: boolean | null,
+): SalesBackorderMode {
+    if (value === true) return 'enabled';
+    if (value === false) return 'disabled';
+
+    return 'inherit';
+}
+
+export function fromSalesBackorderMode(
+    mode: SalesBackorderMode,
+): boolean | null {
+    if (mode === 'enabled') return true;
+    if (mode === 'disabled') return false;
+
+    return null;
+}
+
 export function getCompanyFormDefaults(
     entity?: Company | null,
 ): CompanyFormData {
@@ -57,6 +78,9 @@ export function getCompanyFormDefaults(
         is_active: entity?.is_active ?? true,
         portal_enabled: entity?.portal_enabled ?? false,
         budget_control_mode: entity?.budget_control_mode ?? 'off',
+        sales_backorder_enabled: toSalesBackorderMode(
+            entity?.sales_backorder_enabled,
+        ),
         // Logo lama tidak dikirim ulang: token baru hanya bila pengguna mengunggah berkas.
         logo_upload_id: '',
         address: entity?.address ?? '',
@@ -102,6 +126,9 @@ export function toCompanyPayload(data: CompanyFormData): CompanyPayload {
         is_active: data.is_active,
         portal_enabled: data.portal_enabled,
         budget_control_mode: data.budget_control_mode,
+        sales_backorder_enabled: fromSalesBackorderMode(
+            data.sales_backorder_enabled,
+        ),
         ...(data.logo_upload_id === ''
             ? {}
             : { logo_upload_id: data.logo_upload_id }),

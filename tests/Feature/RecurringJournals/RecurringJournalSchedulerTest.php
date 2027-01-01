@@ -7,10 +7,15 @@ use App\Models\JournalEntry;
 use App\Models\RecurringJournal;
 use App\Models\RecurringJournalLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 use function Pest\Laravel\artisan;
 
 uses(RefreshDatabase::class)->group('recurring-journal-scheduler');
+
+// next_run_date memakai now(); patok ke 2026 agar eksekusi tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-06-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 function makeSchedulerAccounts(): array
 {
