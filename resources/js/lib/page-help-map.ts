@@ -131,6 +131,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/sales-quotations': 'sales-o2c#penawaran-penjualan-sales-quotation',
     '/sales-returns':
         'sales-o2c#retur-penjualan-nota-kredit-dan-nota-retur-sales-return',
+    '/sales-promotions': 'sales-promotions',
     '/delivery-orders': 'sales-o2c#surat-jalan-delivery-order',
     '/product-prices': 'sales-o2c#harga-produk-product-price',
     '/document-sequences': 'sales-o2c#nomor-dokumen-document-sequence',
