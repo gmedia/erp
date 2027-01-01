@@ -1050,6 +1050,21 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
 
+## Purchase RFQ & perbandingan penawaran (#2300)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `purchase_rfq.not_draft` | 422 | `PUT`/`DELETE /api/purchase-rfqs/{purchaseRfq}` | Only draft purchase RFQs can be modified. |
+| `purchase_rfq.invalid_status` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/send`, `POST .../quotes`, `POST .../award` | This action is not allowed for the current purchase RFQ status. |
+| `purchase_rfq.incomplete` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/send` | The RFQ needs at least one item and one supplier before it can be sent. |
+| `purchase_rfq.invalid_reference` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/quotes`, `POST .../award` | The selected :attribute does not belong to this RFQ. |
+| `purchase_rfq.already_awarded` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/award` | This purchase RFQ has already been awarded. |
+| `purchase_rfq.incomplete_quote` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/award` | The selected supplier has not quoted every selected item in this RFQ. |
+| `purchase_rfq.item_incomplete` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/award` | The selected item needs a product and unit before it can be awarded. |
+| `purchase_rfq.not_cancellable` | 422 | `POST /api/purchase-rfqs/{purchaseRfq}/cancel` | Only draft, sent, or evaluating purchase RFQs can be cancelled. |
+| `purchase_rfq.scope_forbidden` | 403 | All RFQ endpoints when a payload references another branch | You do not have access to the selected branch record. |
+
+Kunci pesan ada di `lang/{en,id}/purchase_rfqs.json`.
 ## Insiden data pribadi (#2282)
 
 | error_code | HTTP | Endpoint | Pesan (en) |
