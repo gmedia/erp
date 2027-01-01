@@ -10,12 +10,17 @@ use App\Exports\BudgetExport;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
+use App\Http\Requests\Budgets\CheckBudgetCommitmentRequest;
 use App\Http\Requests\Budgets\IndexBudgetRequest;
 use App\Http\Requests\Budgets\StoreBudgetRequest;
 use App\Http\Requests\Budgets\UpdateBudgetRequest;
 use App\Http\Resources\Budgets\BudgetCollection;
 use App\Http\Resources\Budgets\BudgetResource;
 use App\Models\Budget;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
+use App\Models\PurchaseRequestItem;
+use App\Services\Budget\BudgetCommitmentChecker;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\ExportStorage;
 use Illuminate\Http\JsonResponse;
@@ -141,6 +146,38 @@ class BudgetController extends Controller
         ]);
 
         return (new BudgetResource($budget->load(['fiscalYear', 'creator', 'approver'])))->response();
+    }
+
+    public function checkCommitment(CheckBudgetCommitmentRequest $request, BudgetCommitmentChecker $checker): JsonResponse
+    {
+        $validated = $request->validated();
+        $result = $checker->check(
+            companyId: $this->activeCompanyId($request),
+            branchId: isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            departmentId: isset($validated['department_id']) ? (int) $validated['department_id'] : null,
+            date: (string) $validated['date'],
+            candidateLines: $validated['lines'],
+            excludePurchaseRequestId: isset($validated['exclude_purchase_request_id'])
+                ? (int) $validated['exclude_purchase_request_id']
+                : null,
+            excludePurchaseOrderId: isset($validated['exclude_purchase_order_id'])
+                ? (int) $validated['exclude_purchase_order_id']
+                : null,
+        );
+
+        return response()->json([
+            'data' => $result,
+            'budget_warnings' => $result['warnings'],
+        ]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'exclude_purchase_request_id' => PurchaseRequest::class,
+            'exclude_purchase_order_id' => PurchaseOrder::class,
+            'lines.*.purchase_request_item_id' => PurchaseRequestItem::class,
+        ];
     }
 
     protected function resourceRelations(): array

@@ -1,3 +1,4 @@
+import { notifyBudgetWarnings } from '@/components/budgets/BudgetCommitmentBanner';
 import axiosInstance from '@/lib/axios';
 import { useHookToast } from '@/utils/i18nFallback';
 import axios from 'axios';
@@ -132,6 +133,7 @@ export function useEntityPipeline(
             const response = await axiosInstance.post<{
                 data: EntityStateData;
                 message: string;
+                budget_warnings?: unknown;
             }>(`/api/entity-states/${entityType}/${entityId}/transition`, {
                 transition_id: transitionId,
                 comment,
@@ -141,6 +143,7 @@ export function useEntityPipeline(
                 response.data.message ||
                     tToast('transition_successful', 'Transition successful'),
             );
+            notifyBudgetWarnings(response.data);
             void fetchTimeline(1); // Refresh timeline after transition
             return true;
         } catch (err: unknown) {

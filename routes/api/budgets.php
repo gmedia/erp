@@ -21,6 +21,10 @@ Route::middleware(['auth:sanctum', 'permission:budget,true'])->group(function ()
         ->middleware('permission:budget.edit,true');
 });
 
+Route::middleware(['auth:sanctum', 'permission-any:budget,purchase_request,purchase_order'])->group(function () {
+    Route::post('budgets/check-commitment', [BudgetController::class, 'checkCommitment']);
+});
+
 Route::middleware(['auth:sanctum', 'permission:budget_variance_report,true'])->group(function () {
     Route::get('reports/budget-variance', [BudgetVarianceReportController::class, 'index']);
     Route::post('reports/budget-variance/export', [BudgetVarianceReportController::class, 'export']);

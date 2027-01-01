@@ -11,6 +11,8 @@ use App\Http\Requests\EntityStates\ExecuteTransitionRequest;
 use App\Http\Resources\EntityStates\EntityStateResource;
 use App\Http\Resources\EntityStates\StateTimelineResource;
 use App\Models\PipelineTransition;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use Illuminate\Http\JsonResponse;
 
 class EntityStateController extends Controller
@@ -136,10 +138,24 @@ class EntityStateController extends Controller
             $request->validated('metadata') ?? []
         );
 
-        return response()->json([
+        $payload = [
             'message' => __('entity_state_api.transition_executed'),
             'data' => new EntityStateResource($updatedState),
-        ]);
+        ];
+
+        if (
+            ($entity instanceof PurchaseRequest || $entity instanceof PurchaseOrder)
+            && $transition->loadMissing('toState')->toState->code === 'pending_approval'
+        ) {
+            $latestMetadata = $entity->pipelineStateLogs()->latest('id')->value('metadata');
+            $budgetWarnings = is_array($latestMetadata) ? ($latestMetadata['budget_warnings'] ?? []) : [];
+
+            if (is_array($budgetWarnings) && $budgetWarnings !== []) {
+                $payload['budget_warnings'] = $budgetWarnings;
+            }
+        }
+
+        return response()->json($payload);
     }
 
     /**

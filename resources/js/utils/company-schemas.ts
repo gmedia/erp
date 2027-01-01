@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CONSOLIDATION_METHODS } from '@/types/company';
+import { BUDGET_CONTROL_MODES, CONSOLIDATION_METHODS } from '@/types/company';
 
 export const SALES_BACKORDER_MODES = [
     'inherit',
@@ -56,6 +56,7 @@ export const companyFormSchema = z.object({
         }),
     is_active: z.boolean(),
     portal_enabled: z.boolean(),
+    budget_control_mode: z.enum(BUDGET_CONTROL_MODES),
     sales_backorder_enabled: z.enum(SALES_BACKORDER_MODES),
     logo_upload_id: z.string(),
     address: z.string().trim().max(1000),

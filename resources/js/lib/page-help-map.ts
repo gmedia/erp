@@ -17,6 +17,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/portal/vendor': 'external-portals#portal-mandiri-vendor',
     '/customers': 'customer',
     '/suppliers': 'supplier',
+    '/blanket-agreements': 'blanket-agreements',
     '/branches': 'master-data',
     '/companies':
         'multi-entity-consolidation#master-perusahaan-pemilih-entitas',
@@ -136,6 +137,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/sales-quotations': 'sales-o2c#penawaran-penjualan-sales-quotation',
     '/sales-returns':
         'sales-o2c#retur-penjualan-nota-kredit-dan-nota-retur-sales-return',
+    '/sales-promotions': 'sales-promotions',
     '/delivery-orders': 'sales-o2c#surat-jalan-delivery-order',
     '/product-prices': 'sales-o2c#harga-produk-product-price',
     '/document-sequences': 'sales-o2c#nomor-dokumen-document-sequence',
@@ -176,6 +178,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
+    ['/blanket-agreements/', 'blanket-agreements'],
     [MARKETPLACE_CONNECTIONS_HELP.path, MARKETPLACE_CONNECTIONS_HELP.target],
     ['/reports/business-health-check', 'business-health-check'],
     ['/vehicle-loans', 'vehicle-loans'],
