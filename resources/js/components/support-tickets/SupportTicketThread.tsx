@@ -93,11 +93,12 @@ export function SupportTicketThread({
             return;
         }
 
+        setBody('');
+
         try {
             await onSubmitComment({ body: trimmed, is_internal: isInternal });
-            setBody('');
         } catch {
-            // Error toast handled by mutation onError.
+            setBody((current) => (current ? current : trimmed));
         }
     };
 

@@ -53,6 +53,7 @@ test.describe('Support tickets', () => {
         await expect(
             page.getByText('Internal triage: checking invoice tax lines.'),
         ).toBeVisible();
+        await expect(page.getByLabel('Message')).toHaveValue('');
 
         // Post a customer-visible reply
         await page.getByLabel('Save as internal note').click();
@@ -77,9 +78,7 @@ test.describe('Support tickets', () => {
                 new URL(response.url()).pathname ===
                 `${API}/${ulid}/transition`,
         );
-        await page
-            .getByRole('button', { name: 'Move to In Progress' })
-            .click();
+        await page.getByRole('button', { name: 'Move to In Progress' }).click();
         expect((await transitionResponse).status()).toBe(200);
         await expect(
             page.getByRole('button', { name: 'Delete Ticket' }),
