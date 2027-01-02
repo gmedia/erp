@@ -50,6 +50,7 @@ class MirrorPurchaseOrderToSalesOrderAction
                     (int) $po->id,
                     IntercompanyAutoDocLink::TARGET_SALES_ORDER,
                 );
+                $this->assertSourceStatusMirrorable($po->status, [PurchaseOrder::STATUS_DRAFT, 'cancelled', 'closed']);
 
                 /** @var IntercompanyAutoDocRule $lockedRule */
                 $lockedRule = IntercompanyAutoDocRule::query()->whereKey($rule->id)->firstOrFail();

@@ -27,6 +27,7 @@ use App\Services\Tax\PurchaseReturnTaxCalculator;
 use App\Support\ExportStorage;
 use Database\Seeders\CoretaxExportTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -386,6 +387,64 @@ test('daftar faktur asal menampilkan nilai hitungan server, lalu nota yang berla
 
     getJson('/api/supplier-returns/' . pnrReturn($purchase, '1', 'draft')->ulid . '/nota-retur')->assertOk()
         ->assertJsonPath('data.can_create', false);
+});
+
+test('daftar faktur asal beberapa tagihan memakai query nota aktif yang terbatas', function (): void {
+    $purchase = pnrPurchase();
+    $return = pnrReturn($purchase);
+    $firstItem = $purchase['bill']->items()->firstOrFail();
+
+    $secondBill = SupplierBill::factory()->confirmed()->create([
+        'branch_id' => $this->branch->id,
+        'supplier_id' => $this->supplier->id,
+        'fiscal_year_id' => $purchase['bill']->fiscal_year_id,
+        'purchase_order_id' => $purchase['bill']->purchase_order_id,
+        'goods_receipt_id' => $purchase['bill']->goods_receipt_id,
+        'bill_date' => '2026-03-11',
+        'due_date' => '2026-04-11',
+        'currency' => 'IDR',
+        'status' => 'confirmed',
+    ]);
+    $secondBill->items()->create([
+        'goods_receipt_item_id' => $firstItem->goods_receipt_item_id,
+        'purchase_order_item_id' => $firstItem->purchase_order_item_id,
+        'product_id' => $firstItem->product_id,
+        'account_id' => $firstItem->account_id,
+        'description' => $firstItem->description,
+        'quantity' => $firstItem->quantity,
+        'unit_price' => $firstItem->unit_price,
+        'discount_percent' => $firstItem->discount_percent,
+        'tax_percent' => $firstItem->tax_percent,
+        'line_total' => $firstItem->line_total,
+    ]);
+    $secondOriginal = TaxInvoice::factory()->input()->ready()->create([
+        'branch_id' => $this->branch->id,
+        'company_id' => $purchase['original']->company_id,
+        'source_type' => SupplierBill::class,
+        'source_id' => $secondBill->id,
+        'tax_invoice_number' => '04002600000009999',
+        'tax_date' => '2026-03-11',
+        'dpp_idr' => '1000000.00',
+        'ppn_idr' => '110000.00',
+    ]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $response = getJson("/api/supplier-returns/{$return->ulid}/nota-retur")->assertOk();
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $ids = collect($response->json('data.originals'))->pluck('id')->sort()->values()->all();
+    expect($ids)->toBe(collect([$purchase['original']->id, $secondOriginal->id])->sort()->values()->all());
+
+    $taxInvoiceQueries = collect($queries)
+        ->filter(fn (array $query): bool => str_contains($query['query'], 'tax_invoices'))
+        ->count();
+    expect($taxInvoiceQueries)->toBeLessThanOrEqual(4);
 });
 
 // ---------------------------------------------------------------------------
@@ -1013,8 +1072,12 @@ test('perusahaan dan cabang lain tidak bisa membuat nota', function (): void {
     pnrCreate($foreign, $purchase['original'])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
 
     Sanctum::actingAs(CreatesBranchScopedUser::make(Branch::factory()->create()->id, PNR_PERMISSIONS), ['*']);
-    getJson("/api/supplier-returns/{$return->ulid}/nota-retur")->assertOk()->assertJsonPath('data.originals', []);
+    // Retur milik gudang cabang lain tidak boleh dibuka (404, konsisten dengan record cabang lain).
+    getJson("/api/supplier-returns/{$return->ulid}/nota-retur")->assertNotFound();
     pnrCreate($return, $purchase['original'])->assertNotFound();
+
+    Sanctum::actingAs(CreatesBranchScopedUser::make($this->branch->id, PNR_PERMISSIONS), ['*']);
+    getJson("/api/supplier-returns/{$return->ulid}/nota-retur")->assertOk()->assertJsonPath('data.can_create', true);
 
     expect($return->activeNotaRetur()->exists())->toBeFalse();
 });

@@ -71,7 +71,10 @@ final class ExportPersonalDataAction
             [__('personal_data.export.scope'), __('personal_data.export.scope_note')],
         ])];
 
-        foreach (PersonalDataMap::sources($request->subject_type) as $source) {
+        $sources = PersonalDataMap::sources($request->subject_type);
+        $definitionLabels = $this->customFieldDefinitionLabels($sources);
+
+        foreach ($sources as $source) {
             $columns = $source->exportedColumns();
 
             if ($columns === []) {
@@ -86,7 +89,7 @@ final class ExportPersonalDataAction
                 $sheets[] = new PersonalDataSheet(
                     count($sheets) . '. ' . __('personal_data.table.' . $source->table),
                     array_map(static fn (string $name): string => __('personal_data.column.' . $name), array_keys($columns)),
-                    $rows->map(fn (object $row): array => $this->values($source, $columns, (array) $row))->values()->all(),
+                    $rows->map(fn (object $row): array => $this->values($source, $columns, (array) $row, $definitionLabels))->values()->all(),
                 );
             }
         }
@@ -95,11 +98,29 @@ final class ExportPersonalDataAction
     }
 
     /**
+     * Label definisi custom field dimuat sekali sebelum loop lembar, bukan per baris nilai.
+     *
+     * @param  array<string, PersonalDataSource>  $sources
+     * @return array<int, string|null>
+     */
+    private function customFieldDefinitionLabels(array $sources): array
+    {
+        foreach ($sources as $source) {
+            if ($source->table === 'custom_field_values') {
+                return DB::table('custom_field_definitions')->pluck('label', 'id')->all();
+            }
+        }
+
+        return [];
+    }
+
+    /**
      * @param  array<string, PersonalDataColumn>  $columns
      * @param  array<string, mixed>  $row
+     * @param  array<int, string|null>  $definitionLabels
      * @return list<string|null>
      */
-    private function values(PersonalDataSource $source, array $columns, array $row): array
+    private function values(PersonalDataSource $source, array $columns, array $row, array $definitionLabels): array
     {
         $values = [];
 
@@ -109,7 +130,7 @@ final class ExportPersonalDataAction
             if ($column->encrypted) {
                 $value = (new SafeEncryptedString)->get(new EmployeeHrProfile, $name, $value, $row);
             } elseif ($source->table === 'custom_field_values' && $name === 'custom_field_definition_id') {
-                $value = DB::table('custom_field_definitions')->where('id', $value)->value('label');
+                $value = $value === null ? null : ($definitionLabels[(int) $value] ?? null);
             }
 
             $values[] = $value === null ? null : (string) $value;

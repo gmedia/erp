@@ -406,11 +406,26 @@ class SalesPromotionController extends Controller
             }
         }
 
-        foreach ($productIds as $id) {
-            $exists = Product::query()->whereKey($id)->exists();
+        $productsById = [];
 
-            if ($exists && ! Product::query()->visibleToCompany($companyId)->whereKey($id)->exists()) {
-                throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        if ($productIds !== []) {
+            $productsById = Product::query()
+                ->whereIn('id', array_values($productIds))
+                ->get(['id', 'branch_id'])
+                ->keyBy('id')
+                ->all();
+
+            if ($productsById !== []) {
+                $visibleProductIds = Product::query()
+                    ->visibleToCompany($companyId)
+                    ->whereIn('id', array_keys($productsById))
+                    ->pluck('id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+                if (array_diff(array_keys($productsById), $visibleProductIds) !== []) {
+                    throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+                }
             }
         }
 
@@ -419,22 +434,38 @@ class SalesPromotionController extends Controller
         if ($scopedBranchId !== null) {
             $this->assertReferenceInBranchScope($payload['customer_id'] ?? null, Customer::class, $scopedBranchId);
 
-            foreach ($productIds as $id) {
-                $this->assertReferenceInBranchScope($id, Product::class, $scopedBranchId);
+            foreach ($productsById as $product) {
+                if ($product->branch_id !== null && (int) $product->branch_id !== $scopedBranchId) {
+                    throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+                }
             }
         }
 
-        foreach ($categoryIds as $id) {
-            if (! ProductCategory::query()->whereKey($id)->exists()) {
-                continue;
-            }
+        if ($categoryIds !== []) {
+            $existingCategoryIds = ProductCategory::query()
+                ->whereIn('id', array_values($categoryIds))
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
 
-            $visible = Product::query()->visibleToCompany($companyId)
-                ->where('product_category_id', $id)
-                ->exists();
+            if ($existingCategoryIds !== []) {
+                $visibleCategoryIds = Product::query()
+                    ->visibleToCompany($companyId)
+                    ->whereIn('product_category_id', $existingCategoryIds)
+                    ->distinct()
+                    ->pluck('product_category_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+                $anyCategoryIds = Product::query()
+                    ->whereIn('product_category_id', $existingCategoryIds)
+                    ->distinct()
+                    ->pluck('product_category_id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
 
-            if (! $visible && Product::query()->where('product_category_id', $id)->exists()) {
-                throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+                if (array_diff($anyCategoryIds, $visibleCategoryIds) !== []) {
+                    throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+                }
             }
         }
     }

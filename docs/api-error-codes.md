@@ -90,6 +90,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
 | `external_api.branch_forbidden` | 403 | `POST/PATCH /api/external/v1/products*`, `POST /api/external/v1/sales-orders` (API key terikat cabang lain) | This API key is not allowed to access the requested branch. |
 | `external_api.reference_not_found` | 404 | `POST /api/external/v1/sales-orders` (pelanggan/produk tidak ditemukan) | The referenced customer or product was not found. |
+| `external_api.ambiguous_customer_code` | 422 | `POST /api/external/v1/sales-orders` (kode pelanggan ganda dalam satu perusahaan) | The customer code matches more than one customer in this company. Use customer_ulid instead. |
 | `webhook.url_invalid` | 422 | `POST/PUT /api/webhooks` | The webhook URL is not valid. |
 | `webhook.url_scheme_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman | The webhook URL must use https. |
 | `webhook.url_credentials_not_allowed` | 422 | `POST/PUT /api/webhooks` | The webhook URL must not contain a username or password. |
@@ -1168,6 +1169,7 @@ perusahaan aturan dijawab `403 company.scope_forbidden` sebelum validasi (anti-o
 | `intercompany_auto_doc.auto_generate_bill_disabled` | 422 | `POST /api/intercompany-auto-doc-rules/{intercompanyAutoDocRule}/mirror-customer-invoice` | Customer invoice to supplier bill mirroring is disabled on this pairing rule. |
 | `intercompany_auto_doc.already_mirrored` | 409 | `POST .../mirror-purchase-order`, `POST .../mirror-customer-invoice` | This source document has already been mirrored. |
 | `intercompany_auto_doc.source_mismatch` | 422 | `POST .../mirror-purchase-order`, `POST .../mirror-customer-invoice` | The source document does not match the supplier or customer configured on this pairing rule. |
+| `intercompany_auto_doc.source_status_invalid` | 422 | `POST .../mirror-purchase-order`, `POST .../mirror-customer-invoice` (status sumber draft/cancelled/closed/void) | The source document status (:status) cannot be mirrored. |
 | `intercompany_auto_doc.seller_branch_required` | 422 | `POST .../mirror-purchase-order` | Select a seller branch or create a branch for the seller company first. |
 | `intercompany_auto_doc.buyer_branch_required` | 422 | `POST .../mirror-customer-invoice` | Select a buyer branch or create a branch for the buyer company first. |
 

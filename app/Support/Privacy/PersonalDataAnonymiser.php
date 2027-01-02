@@ -85,7 +85,7 @@ final class PersonalDataAnonymiser
             $fixedIds = $ids;
         }
 
-        if ($fixed !== []) {
+        if ($fixed !== [] && $fixedIds !== []) {
             if ($source->identity) {
                 $fixed['updated_at'] = now();
             }
@@ -98,6 +98,7 @@ final class PersonalDataAnonymiser
         }
 
         $scrubbed = array_keys(array_filter($perRow, static fn (PersonalDataColumn $column): bool => $column->isScrubbed()));
+        $groups = [];
 
         foreach (DB::table($table)->whereIn($source->primaryKey, $ids)->get([$source->primaryKey, ...$scrubbed]) as $row) {
             $rowId = $row->{$source->primaryKey};
@@ -109,7 +110,15 @@ final class PersonalDataAnonymiser
                     : $column->replacement($table, $rowId);
             }
 
-            DB::table($table)->where($source->primaryKey, $rowId)->update($values);
+            // Payload berbeda per baris (alias/email/acak/teks tersapu), jadi hanya baris dengan
+            // nilai pengganti identik yang aman digabung dalam satu UPDATE.
+            $signature = serialize($values);
+            $groups[$signature] ??= ['values' => $values, 'ids' => []];
+            $groups[$signature]['ids'][] = $rowId;
+        }
+
+        foreach ($groups as $group) {
+            DB::table($table)->whereIn($source->primaryKey, $group['ids'])->update($group['values']);
         }
     }
 
@@ -140,6 +149,8 @@ final class PersonalDataAnonymiser
                     : $entry->{$column};
             }
 
+            // Payload JSON (`attribute_changes`/`properties`) berbeda per entri audit; update per
+            // baris dipertahankan agar nilai audit tiap entri tidak saling tertimpa.
             DB::table('activity_log')->where('id', $entry->id)->update($clean);
         }
     }

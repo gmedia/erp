@@ -378,6 +378,35 @@ describe('guard opt-in dan mirror dokumen', function () {
         expect(SupplierBill::query()->count())->toBe(0);
     });
 
+    it('menolak mirror PO draft/cancelled/closed dan Invoice draft/cancelled/void', function () {
+        $world = icAutoDocWorld();
+        Sanctum::actingAs(icAutoDocAdmin(), ['*']);
+        $rule = icAutoDocRule($world);
+
+        foreach (['draft', 'cancelled', 'closed'] as $status) {
+            ['po' => $po] = icAutoDocPurchaseOrder($world, ['status' => $status]);
+
+            postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-purchase-order", [
+                'purchase_order_ulid' => $po->ulid,
+            ])->assertStatus(422)
+                ->assertJsonPath('error_code', 'intercompany_auto_doc.source_status_invalid')
+                ->assertJsonPath('message', __('intercompany_auto_doc.source_status_invalid', ['status' => $status]));
+        }
+
+        foreach (['draft', 'cancelled', 'void'] as $status) {
+            ['invoice' => $invoice] = icAutoDocCustomerInvoice($world, ['status' => $status]);
+
+            postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-customer-invoice", [
+                'customer_invoice_ulid' => $invoice->ulid,
+            ])->assertStatus(422)
+                ->assertJsonPath('error_code', 'intercompany_auto_doc.source_status_invalid')
+                ->assertJsonPath('message', __('intercompany_auto_doc.source_status_invalid', ['status' => $status]));
+        }
+
+        expect(SalesOrder::query()->count())->toBe(0)
+            ->and(SupplierBill::query()->count())->toBe(0);
+    });
+
     it('mirror PO menjadi draft Sales Order dengan paritas BCMath dan idempoten 409', function () {
         $world = icAutoDocWorld();
         Sanctum::actingAs(icAutoDocAdmin(), ['*']);

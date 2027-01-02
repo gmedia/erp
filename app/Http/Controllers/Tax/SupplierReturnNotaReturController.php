@@ -32,6 +32,7 @@ class SupplierReturnNotaReturController extends Controller
     public function show(Request $request, SupplierReturn $supplierReturn, ListPurchaseNotaReturOriginalsAction $originals): JsonResponse
     {
         $allowedBranchId = $this->resolveBranchScope(null);
+        $this->ensureSupplierReturnInBranchScope($supplierReturn, $allowedBranchId);
         $note = $supplierReturn->activeNotaRetur;
         $isVisible = $note !== null && ($allowedBranchId === null || $note->branch_id === $allowedBranchId);
         $canCreate = $note === null && $supplierReturn->status === 'confirmed';
@@ -51,9 +52,11 @@ class SupplierReturnNotaReturController extends Controller
         CreatePurchaseNotaReturAction $action,
     ): JsonResponse {
         $validated = $request->validated();
+        $allowedBranchId = $this->resolveBranchScope(null);
+        $this->ensureSupplierReturnInBranchScope($supplierReturn, $allowedBranchId);
         $original = TaxInvoice::query()->find((int) $validated['original_tax_invoice_id'])
             ?? throw new NotFoundHttpException;
-        $this->ensureRecordInAllowedBranch($original->branch_id, $this->resolveBranchScope(null));
+        $this->ensureRecordInAllowedBranch($original->branch_id, $allowedBranchId);
 
         $note = $action->execute($supplierReturn, $original, [
             'tax_invoice_number' => (string) $validated['tax_invoice_number'],
@@ -67,5 +70,15 @@ class SupplierReturnNotaReturController extends Controller
     protected function payloadReferences(): array
     {
         return ['original_tax_invoice_id' => TaxInvoice::class];
+    }
+
+    private function ensureSupplierReturnInBranchScope(SupplierReturn $supplierReturn, ?int $allowedBranchId): void
+    {
+        if ($allowedBranchId === null) {
+            return;
+        }
+
+        $branchId = $supplierReturn->warehouse()->value('branch_id');
+        $this->ensureRecordInAllowedBranch($branchId !== null ? (int) $branchId : null, $allowedBranchId);
     }
 }

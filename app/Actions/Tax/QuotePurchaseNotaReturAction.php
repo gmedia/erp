@@ -35,12 +35,18 @@ class QuotePurchaseNotaReturAction
     ) {}
 
     /**
+     * @param  array<int, list<TaxInvoice>>|null  $activeNotesByBill
+     * @param  array<int, array{dpp: string, ppn: string, ppnbm: string}>|null  $activeTotalsByOriginal
      * @return array{dpp: string, ppn: string, vat_by_item: array<int, string>} `vat_by_item` = id baris tagihan => PPN
      *
      * @throws ApiErrorException 422 bila retur atau faktur asal tidak memenuhi syarat
      */
-    public function execute(TaxInvoice $original, SupplierReturn $supplierReturn): array
-    {
+    public function execute(
+        TaxInvoice $original,
+        SupplierReturn $supplierReturn,
+        ?array $activeNotesByBill = null,
+        ?array $activeTotalsByOriginal = null,
+    ): array {
         if ($supplierReturn->status !== 'confirmed') {
             throw ApiErrorException::translated(422, 'purchase_nota_retur.return_not_confirmed', 'purchase_nota_retur.return_not_confirmed');
         }
@@ -59,7 +65,10 @@ class QuotePurchaseNotaReturAction
             throw ApiErrorException::translated(422, 'purchase_nota_retur.goods_mismatch', 'purchase_nota_retur.goods_mismatch');
         }
 
-        $this->assertWithinBilledQuantities($bill, $quantities);
+        $preloadedNotes = $activeNotesByBill !== null && array_key_exists((int) $bill->getKey(), $activeNotesByBill)
+            ? $activeNotesByBill[(int) $bill->getKey()]
+            : null;
+        $this->assertWithinBilledQuantities($bill, $quantities, $preloadedNotes);
 
         $billed = $bill->items
             ->filter(fn ($item): bool => $this->calculator->isTaxed($item))
@@ -70,7 +79,9 @@ class QuotePurchaseNotaReturAction
         $this->assertOriginalCoversBill($original, $full);
 
         $returned = $this->totals($bill, $quantities, $rate);
-        $used = $this->activeNotaReturTotals($original);
+        $used = $activeTotalsByOriginal !== null && array_key_exists((int) $original->getKey(), $activeTotalsByOriginal)
+            ? $activeTotalsByOriginal[(int) $original->getKey()]
+            : $this->activeNotaReturTotals($original);
 
         return [
             'dpp' => $this->withinRemaining($returned[$this->dppBasis($original, $full)], (string) $original->dpp_idr, $used['dpp']),
@@ -111,13 +122,15 @@ class QuotePurchaseNotaReturAction
      * Nota atas faktur yang sudah diganti ikut dihitung karena barangnya sama.
      *
      * @param  array<int, string>  $quantities
+     * @param  list<TaxInvoice>|null  $activeNotes
      */
-    private function assertWithinBilledQuantities(SupplierBill $bill, array $quantities): void
+    private function assertWithinBilledQuantities(SupplierBill $bill, array $quantities, ?array $activeNotes = null): void
     {
-        $notes = TaxInvoice::query()
+        $notes = $activeNotes ?? TaxInvoice::query()
             ->activePurchaseNotaReturOf($bill)
             ->with(['source' => fn (MorphTo $source) => $source->morphWith([SupplierReturn::class => ['items.goodsReceiptItem']])])
-            ->get();
+            ->get()
+            ->all();
 
         foreach ($notes as $note) {
             $source = $note->getRelationValue('source');

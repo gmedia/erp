@@ -8,6 +8,7 @@
     "intercompany_auto_doc.auto_generate_bill_disabled": "Customer invoice to supplier bill mirroring is disabled on this pairing rule.",
     "intercompany_auto_doc.already_mirrored": "This source document has already been mirrored.",
     "intercompany_auto_doc.source_mismatch": "The source document does not match the supplier or customer configured on this pairing rule.",
+    "intercompany_auto_doc.source_status_invalid": "The source document status (:status) cannot be mirrored.",
     "intercompany_auto_doc.seller_branch_required": "Select a seller branch or create a branch for the seller company first.",
     "intercompany_auto_doc.buyer_branch_required": "Select a buyer branch or create a branch for the buyer company first.",
     "intercompany_auto_doc.purchase_order_not_found": "The selected purchase order was not found.",

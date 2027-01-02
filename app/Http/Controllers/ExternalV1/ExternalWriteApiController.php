@@ -436,13 +436,21 @@ class ExternalWriteApiController extends Controller
             throw ApiErrorException::translated(404, 'external_api.reference_not_found', 'external_api.reference_not_found');
         }
 
-        $visible = $candidates->first(fn (Customer $customer): bool => $this->customerBelongsToCompany($customer, $apiKey));
+        $visible = $candidates
+            ->filter(fn (Customer $customer): bool => $this->customerBelongsToCompany($customer, $apiKey))
+            ->values();
 
-        if ($visible === null) {
+        if ($visible->count() > 1) {
+            throw ApiErrorException::translated(422, 'external_api.ambiguous_customer_code', 'external_api.ambiguous_customer_code');
+        }
+
+        $customer = $visible->first();
+
+        if ($customer === null) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
 
-        return $visible;
+        return $customer;
     }
 
     private function customerBelongsToCompany(Customer $customer, ApiKey $apiKey): bool

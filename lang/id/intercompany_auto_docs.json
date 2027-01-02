@@ -8,6 +8,7 @@
     "intercompany_auto_doc.auto_generate_bill_disabled": "Mirror faktur pelanggan ke tagihan pemasok nonaktif pada aturan pairing ini.",
     "intercompany_auto_doc.already_mirrored": "Dokumen sumber ini sudah pernah di-mirror.",
     "intercompany_auto_doc.source_mismatch": "Dokumen sumber tidak cocok dengan pemasok atau pelanggan yang dikonfigurasi pada aturan pairing ini.",
+    "intercompany_auto_doc.source_status_invalid": "Status dokumen sumber (:status) tidak dapat di-mirror.",
     "intercompany_auto_doc.seller_branch_required": "Pilih cabang penjual atau buat cabang untuk perusahaan penjual terlebih dahulu.",
     "intercompany_auto_doc.buyer_branch_required": "Pilih cabang pembeli atau buat cabang untuk perusahaan pembeli terlebih dahulu.",
     "intercompany_auto_doc.purchase_order_not_found": "Pesanan pembelian yang dipilih tidak ditemukan.",

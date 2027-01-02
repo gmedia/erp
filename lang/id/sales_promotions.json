@@ -202,5 +202,6 @@
     "sales_promotions.validation.target_invalid": "Target yang dipilih tidak valid.",
     "sales_promotions.validation.target_required": "Tambahkan minimal satu target yang sesuai.",
     "sales_promotions.validation.item_invalid": "Setiap item harus berupa objek yang valid.",
-    "sales_promotions.validation.item_subtotal_required": "Setiap item memerlukan subtotal atau kuantitas dan harga satuan."
+    "sales_promotions.validation.item_subtotal_required": "Setiap item memerlukan subtotal atau kuantitas dan harga satuan.",
+    "sales_promotions.validation.exists": "Nilai :attribute yang dipilih tidak valid."
 }

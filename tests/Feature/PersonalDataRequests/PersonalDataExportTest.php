@@ -11,6 +11,7 @@ use App\Models\TaxInvoice;
 use App\Models\User;
 use Database\Factories\EmployeeHrProfileFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 require_once __DIR__ . '/../../Support/PersonalDataFixtures.php';
@@ -98,4 +99,30 @@ it('exports a supplier and a job applicant', function () {
     expect(pdrExportSheets(pdrVerified('supplier', $supplier, 'access'))['Supplier record'][1])->toContain('Haryo Wicaksono', '3374019876540001')
         ->and(pdrExportSheets(pdrVerified('job_applicant', $applicant, 'access'))['Job application'][1])
         ->toContain('Laras Ayuningtyas', 'Lancar berbahasa Jepang');
+});
+
+it('preloads custom field definitions once when exporting multiple custom field values', function () {
+    $customer = pdrCustomer();
+    pdrCustomField('customers', $customer, 'Nilai pertama');
+    pdrCustomField('customers', $customer, 'Nilai kedua');
+    $request = pdrVerified('customer', $customer, 'access');
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $sheets = pdrExportSheets($request);
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $definitionQueries = collect($queries)
+        ->filter(fn (array $query): bool => str_contains($query['query'], 'custom_field_definitions'))
+        ->count();
+
+    expect($definitionQueries)->toBe(1)
+        ->and($sheets['Custom fields'])->toHaveCount(3)
+        ->and($sheets['Custom fields'][1])->toContain('Nama ibu kandung', 'Nilai pertama')
+        ->and($sheets['Custom fields'][2])->toContain('Nama ibu kandung', 'Nilai kedua');
 });

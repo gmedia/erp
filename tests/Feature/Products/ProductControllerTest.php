@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\PurchaseOrderItem;
@@ -194,5 +195,43 @@ describe('Product API Endpoints', function () {
 
         $response->assertOk()
             ->assertJsonStructure(['url', 'filename']);
+    });
+
+    test('store rejects category and unit owned by another company but allows global and own', function () {
+        $companyA = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
+        $companyB = Company::factory()->create();
+        Sanctum::actingAs(createCompanyUser($companyA, ['product', 'product.create', 'product.edit']), ['*']);
+
+        $foreignCategory = ProductCategory::factory()->create(['company_id' => $companyB->id]);
+        $foreignUnit = Unit::factory()->create(['company_id' => $companyB->id]);
+        $ownCategory = ProductCategory::factory()->create(['company_id' => $companyA->id]);
+        $ownUnit = Unit::factory()->create(['company_id' => $companyA->id]);
+        $globalCategory = ProductCategory::factory()->create(['company_id' => null]);
+        $globalUnit = Unit::factory()->create(['company_id' => null]);
+
+        $payload = static fn (ProductCategory $category, Unit $unit, string $code): array => [
+            'code' => $code,
+            'name' => 'Produk Uji',
+            'type' => 'finished_good',
+            'product_category_id' => $category->id,
+            'unit_id' => $unit->id,
+            'cost' => '100',
+            'selling_price' => '150',
+            'billing_model' => 'one_time',
+            'status' => 'active',
+        ];
+
+        postJson('/api/products', $payload($foreignCategory, $ownUnit, 'PRD-FOREIGN-CAT'))
+            ->assertUnprocessable()->assertJsonValidationErrors('product_category_id');
+        postJson('/api/products', $payload($ownCategory, $foreignUnit, 'PRD-FOREIGN-UNIT'))
+            ->assertUnprocessable()->assertJsonValidationErrors('unit_id');
+
+        postJson('/api/products', [
+            ...$payload($ownCategory, $ownUnit, 'PRD-FOREIGN-CONV'),
+            'unit_conversions' => [['unit_id' => $foreignUnit->id, 'factor' => 12]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('unit_conversions.0.unit_id');
+
+        postJson('/api/products', $payload($ownCategory, $ownUnit, 'PRD-OWN-OK'))->assertCreated();
+        postJson('/api/products', $payload($globalCategory, $globalUnit, 'PRD-GLOBAL-OK'))->assertCreated();
     });
 });

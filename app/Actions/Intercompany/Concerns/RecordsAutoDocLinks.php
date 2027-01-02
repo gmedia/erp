@@ -36,6 +36,23 @@ trait RecordsAutoDocLinks
     }
 
     /**
+     * Dokumen sumber dengan status yang tidak boleh di-mirror ditolak 422.
+     *
+     * @param  list<string>  $blockedStatuses
+     */
+    protected function assertSourceStatusMirrorable(?string $status, array $blockedStatuses): void
+    {
+        if ($status !== null && in_array($status, $blockedStatuses, true)) {
+            throw ApiErrorException::translated(
+                422,
+                'intercompany_auto_doc.source_status_invalid',
+                'intercompany_auto_doc.source_status_invalid',
+                ['status' => $status],
+            );
+        }
+    }
+
+    /**
      * Rujukan produk/satuan pada baris sumber wajib terlihat oleh perusahaan target: milik
      * perusahaan target atau baris global (`company_id` null). Pelanggaran ditolak 422.
      *
