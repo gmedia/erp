@@ -7,7 +7,6 @@ import {
     type FieldDescriptor,
 } from '@/components/common/filters';
 import { PageBanner } from '@/components/common/PageBanner';
-import { useFinanceList } from '@/components/finance/useFinanceList';
 import { useTranslation } from '@/contexts/i18n-context';
 import { supportTicketEscalationColumns } from './SupportTicketEscalationColumns';
 import {
@@ -17,6 +16,7 @@ import {
     SUPPORT_TICKET_ESCALATIONS_QUERY_KEY,
     type SupportTicketEscalation,
 } from './types';
+import { useSupportTicketList } from './useSupportTicketList';
 
 const LIST_PARAMS = {
     level: 'level',
@@ -58,12 +58,13 @@ const FILTER_FIELDS: FieldDescriptor[] = [
 
 export function SupportTicketEscalationsPanel() {
     const { t } = useTranslation();
-    const { table, query, filters, pagination, rows, applyFilters, reset } =
-        useFinanceList<SupportTicketEscalation>({
+    const { query, tableProps } = useSupportTicketList<SupportTicketEscalation>(
+        {
             endpoint: SUPPORT_TICKET_ESCALATIONS_ENDPOINT,
             queryKey: SUPPORT_TICKET_ESCALATIONS_QUERY_KEY,
             params: LIST_PARAMS,
-        });
+        },
+    );
 
     return (
         <div className="flex flex-col gap-3">
@@ -85,16 +86,7 @@ export function SupportTicketEscalationsPanel() {
 
             <DataTable<SupportTicketEscalation>
                 columns={supportTicketEscalationColumns}
-                data={rows}
-                pagination={pagination}
-                onPageChange={table.setPage}
-                onPageSizeChange={table.onPageSizeChange}
-                onSearchChange={table.onSearchChange}
-                isLoading={query.isLoading}
-                filterValue={table.search}
-                filters={filters}
-                onFilterChange={applyFilters}
-                onResetFilters={reset}
+                {...tableProps}
                 filterFields={FILTER_FIELDS}
                 searchPlaceholder={t(
                     'support_tickets.escalations.search_placeholder',

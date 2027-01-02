@@ -26,6 +26,17 @@ import {
     useSupportTicketRoutingMutations,
 } from './useSupportTicketRouting';
 
+const ROUTING_RULE_COLUMNS = [
+    'name',
+    'branch',
+    'category',
+    'priority',
+    'assignee',
+    'escalation_target',
+    'status',
+    'actions',
+] as const;
+
 export function SupportTicketRoutingRulesPanel() {
     const { t } = useTranslation();
     const { can } = usePermissions();
@@ -104,46 +115,20 @@ export function SupportTicketRoutingRulesPanel() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>
-                                        {t(
-                                            'support_tickets.routing.column.name',
-                                        )}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t(
-                                            'support_tickets.routing.column.branch',
-                                        )}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t(
-                                            'support_tickets.routing.column.category',
-                                        )}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t(
-                                            'support_tickets.routing.column.priority',
-                                        )}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t(
-                                            'support_tickets.routing.column.assignee',
-                                        )}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t(
-                                            'support_tickets.routing.column.escalation_target',
-                                        )}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t(
-                                            'support_tickets.routing.column.status',
-                                        )}
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        {t(
-                                            'support_tickets.routing.column.actions',
-                                        )}
-                                    </TableHead>
+                                    {ROUTING_RULE_COLUMNS.map((column) => (
+                                        <TableHead
+                                            key={column}
+                                            className={
+                                                column === 'actions'
+                                                    ? 'text-right'
+                                                    : undefined
+                                            }
+                                        >
+                                            {t(
+                                                `support_tickets.routing.column.${column}`,
+                                            )}
+                                        </TableHead>
+                                    ))}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>

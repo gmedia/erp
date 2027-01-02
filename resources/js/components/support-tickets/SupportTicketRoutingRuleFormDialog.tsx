@@ -1,11 +1,7 @@
 'use client';
 
 import { AsyncSelect } from '@/components/common/AsyncSelect';
-import {
-    FinanceField,
-    FinanceFormDialog,
-    FinanceFormError,
-} from '@/components/finance/FinanceFormDialog';
+import { FinanceField } from '@/components/finance/FinanceFormDialog';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -16,13 +12,13 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/contexts/i18n-context';
-import { mapFirstValidationErrors, parseApiError } from '@/utils/errorHandling';
-import { useState } from 'react';
+import { SupportTicketFormShell } from './SupportTicketFormShell';
 import {
     TICKET_CATEGORIES,
     TICKET_PRIORITIES,
     type SupportTicketAssignmentRule,
 } from './types';
+import { useSupportTicketForm } from './useSupportTicketForm';
 
 interface BranchOption {
     id: number;
@@ -59,88 +55,51 @@ export function SupportTicketRoutingRuleFormDialog({
     const { t } = useTranslation();
     const isEdit = rule !== undefined && rule !== null;
 
-    const [values, setValues] = useState<FormState>(() => ({
-        name: rule?.name ?? '',
-        branch_id: rule?.branch_id ? String(rule.branch_id) : '',
-        category: rule?.category ?? 'all',
-        priority: rule?.priority ?? 'all',
-        assignee_id: rule?.assignee_id ? String(rule.assignee_id) : '',
-        escalation_target_id: rule?.escalation_target_id
-            ? String(rule.escalation_target_id)
-            : '',
-        sort_order: String(rule?.sort_order ?? 100),
-        is_active: rule?.is_active ?? true,
-    }));
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const [formError, setFormError] = useState<string | null>(null);
-
-    const setField = <K extends keyof FormState>(
-        key: K,
-        value: FormState[K],
-    ) => {
-        setValues((prev) => ({ ...prev, [key]: value }));
-        setErrors((prev) => {
-            if (!prev[key]) return prev;
-            const next = { ...prev };
-            delete next[key];
-            return next;
+    const { values, setField, errors, formError, handleSubmit, noneOption } =
+        useSupportTicketForm<FormState>({
+            initialValues: () => ({
+                name: rule?.name ?? '',
+                branch_id: rule?.branch_id ? String(rule.branch_id) : '',
+                category: rule?.category ?? 'all',
+                priority: rule?.priority ?? 'all',
+                assignee_id: rule?.assignee_id ? String(rule.assignee_id) : '',
+                escalation_target_id: rule?.escalation_target_id
+                    ? String(rule.escalation_target_id)
+                    : '',
+                sort_order: String(rule?.sort_order ?? 100),
+                is_active: rule?.is_active ?? true,
+            }),
+            buildPayload: (values) => ({
+                name: values.name.trim(),
+                branch_id: values.branch_id ? Number(values.branch_id) : null,
+                category: values.category === 'all' ? null : values.category,
+                priority: values.priority === 'all' ? null : values.priority,
+                assignee_id: values.assignee_id
+                    ? Number(values.assignee_id)
+                    : null,
+                escalation_target_id: values.escalation_target_id
+                    ? Number(values.escalation_target_id)
+                    : null,
+                sort_order:
+                    values.sort_order.trim() === ''
+                        ? 100
+                        : Number(values.sort_order),
+                is_active: values.is_active,
+            }),
+            onSubmit,
+            onClose,
         });
-    };
-
-    const handleSubmit = async () => {
-        setFormError(null);
-        setErrors({});
-
-        const payload: Record<string, unknown> = {
-            name: values.name.trim(),
-            branch_id: values.branch_id ? Number(values.branch_id) : null,
-            category: values.category === 'all' ? null : values.category,
-            priority: values.priority === 'all' ? null : values.priority,
-            assignee_id: values.assignee_id ? Number(values.assignee_id) : null,
-            escalation_target_id: values.escalation_target_id
-                ? Number(values.escalation_target_id)
-                : null,
-            sort_order:
-                values.sort_order.trim() === ''
-                    ? 100
-                    : Number(values.sort_order),
-            is_active: values.is_active,
-        };
-
-        try {
-            await onSubmit(payload);
-            onClose();
-        } catch (error) {
-            const parsed = parseApiError(error);
-            setErrors(mapFirstValidationErrors(error));
-            setFormError(parsed.message || t('support_tickets.toast.failed'));
-        }
-    };
-
-    const noneOption = {
-        value: '',
-        label: t('support_tickets.form.none_option'),
-    };
 
     return (
-        <FinanceFormDialog
-            title={
-                isEdit
-                    ? t('support_tickets.routing.form.edit_title')
-                    : t('support_tickets.routing.form.create_title')
-            }
-            description={
-                isEdit
-                    ? t('support_tickets.routing.form.edit_description')
-                    : t('support_tickets.routing.form.create_description')
-            }
+        <SupportTicketFormShell
+            isEdit={isEdit}
             isSaving={isSaving}
             onClose={onClose}
             onSubmit={handleSubmit}
+            formError={formError}
+            keyPrefix="support_tickets.routing.form"
             size="lg"
         >
-            <FinanceFormError message={formError} />
-
             <FinanceField
                 label={t('support_tickets.routing.form.name')}
                 htmlFor="routing-rule-name"
@@ -318,6 +277,6 @@ export function SupportTicketRoutingRuleFormDialog({
                     }
                 />
             </div>
-        </FinanceFormDialog>
+        </SupportTicketFormShell>
     );
 }

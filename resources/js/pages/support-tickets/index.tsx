@@ -8,7 +8,6 @@ import {
 } from '@/components/common/filters';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
-import { useFinanceList } from '@/components/finance/useFinanceList';
 import { supportTicketColumns } from '@/components/support-tickets/SupportTicketColumns';
 import { SupportTicketEscalationsPanel } from '@/components/support-tickets/SupportTicketEscalationsPanel';
 import { SupportTicketFormDialog } from '@/components/support-tickets/SupportTicketFormDialog';
@@ -22,6 +21,7 @@ import {
     TICKET_STATUSES,
     type SupportTicket,
 } from '@/components/support-tickets/types';
+import { useSupportTicketList } from '@/components/support-tickets/useSupportTicketList';
 import { useSupportTicketMutations } from '@/components/support-tickets/useSupportTickets';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -87,12 +87,11 @@ export default function SupportTicketsPage() {
     const navigate = useNavigate();
     const [formOpen, setFormOpen] = useState(false);
     const { create } = useSupportTicketMutations();
-    const { table, query, filters, pagination, rows, applyFilters, reset } =
-        useFinanceList<SupportTicket>({
-            endpoint: SUPPORT_TICKETS_ENDPOINT,
-            queryKey: SUPPORT_TICKETS_QUERY_KEY,
-            params: LIST_PARAMS,
-        });
+    const { query, tableProps } = useSupportTicketList<SupportTicket>({
+        endpoint: SUPPORT_TICKETS_ENDPOINT,
+        queryKey: SUPPORT_TICKETS_QUERY_KEY,
+        params: LIST_PARAMS,
+    });
 
     return (
         <>
@@ -137,16 +136,7 @@ export default function SupportTicketsPage() {
                             ) : null}
                             <DataTable<SupportTicket>
                                 columns={supportTicketColumns}
-                                data={rows}
-                                pagination={pagination}
-                                onPageChange={table.setPage}
-                                onPageSizeChange={table.onPageSizeChange}
-                                onSearchChange={table.onSearchChange}
-                                isLoading={query.isLoading}
-                                filterValue={table.search}
-                                filters={filters}
-                                onFilterChange={applyFilters}
-                                onResetFilters={reset}
+                                {...tableProps}
                                 filterFields={FILTER_FIELDS}
                                 searchPlaceholder={t(
                                     'support_tickets.search_placeholder',
