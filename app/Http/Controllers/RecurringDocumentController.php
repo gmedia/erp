@@ -23,6 +23,7 @@ use App\Models\Product;
 use App\Models\RecurringDocument;
 use App\Models\Supplier;
 use App\Models\TaxRule;
+use App\Models\Unit;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -203,6 +204,7 @@ class RecurringDocumentController extends Controller
             'customer_id' => Customer::class,
             'supplier_id' => Supplier::class,
             'lines.*.product_id' => Product::class,
+            'lines.*.unit_id' => Unit::class,
             'lines.*.tax_rule_id' => TaxRule::class,
         ];
     }

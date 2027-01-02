@@ -10,6 +10,7 @@
     "recurring_document.supplier_not_allowed": "A supplier cannot be set on a recurring customer invoice.",
     "recurring_document.tax_rule_direction_invalid": "The selected tax rule does not match the document tax direction.",
     "recurring_document.tax_rule_u6_required": "The selected tax rule has not passed U6 consultant approval.",
+    "recurring_document.unit_company_invalid": "The selected unit does not belong to this company.",
     "recurring_document.fiscal_year_unavailable": "No open fiscal year covers the scheduled date :date.",
     "recurring_document.lines_required": "A recurring document must have at least one line.",
     "recurring_document.account_required": "Every recurring document line must have an account.",

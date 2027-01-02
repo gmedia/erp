@@ -70,11 +70,15 @@ class UpdateRecurringDocumentAction
             }
 
             if (array_key_exists('payment_term_days', $payload)) {
-                $payload['payment_term_days'] = (int) $payload['payment_term_days'];
+                $payload['payment_term_days'] = $payload['payment_term_days'] !== null && $payload['payment_term_days'] !== ''
+                    ? (int) $payload['payment_term_days']
+                    : 30;
             }
 
             if (array_key_exists('interval_count', $payload)) {
-                $payload['interval_count'] = (int) $payload['interval_count'];
+                $payload['interval_count'] = $payload['interval_count'] !== null && $payload['interval_count'] !== ''
+                    ? (int) $payload['interval_count']
+                    : 1;
             }
 
             if (array_key_exists('max_occurrences', $payload)) {

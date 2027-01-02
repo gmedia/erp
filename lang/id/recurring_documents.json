@@ -10,6 +10,7 @@
     "recurring_document.supplier_not_allowed": "Pemasok tidak boleh diisi pada faktur pelanggan berulang.",
     "recurring_document.tax_rule_direction_invalid": "Aturan pajak yang dipilih tidak sesuai arah pajak dokumen.",
     "recurring_document.tax_rule_u6_required": "Aturan pajak yang dipilih belum lolos persetujuan konsultan U6.",
+    "recurring_document.unit_company_invalid": "Satuan yang dipilih bukan milik perusahaan ini.",
     "recurring_document.fiscal_year_unavailable": "Tidak ada tahun fiskal terbuka yang mencakup tanggal jadwal :date.",
     "recurring_document.lines_required": "Dokumen berulang wajib memiliki minimal satu baris.",
     "recurring_document.account_required": "Setiap baris dokumen berulang wajib memiliki akun.",

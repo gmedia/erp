@@ -63,6 +63,7 @@ return new class extends Migration
                 $table->timestamps();
 
                 $table->unique(['company_id', 'code'], 'rd_company_code_unique');
+                $table->index(['status', 'next_run_date'], 'rd_status_next_run_idx');
                 $table->index(['company_id', 'status', 'next_run_date'], 'rd_company_status_next_idx');
                 $table->index(['company_id', 'document_type', 'status'], 'rd_company_type_status_idx');
             });

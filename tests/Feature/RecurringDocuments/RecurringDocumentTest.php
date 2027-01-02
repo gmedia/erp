@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
+use App\Actions\RecurringDocuments\ExecuteRecurringDocumentAction;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Company;
@@ -12,18 +14,23 @@ use App\Models\PeriodClosing;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\RecurringDocument;
+use App\Models\RecurringDocumentLine;
 use App\Models\RecurringDocumentRun;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\TaxGroup;
 use App\Models\TaxRule;
+use App\Models\Unit;
 use Database\Seeders\MenuSeeder;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -674,4 +681,202 @@ test('runs endpoint returns history scoped to the document and company', functio
     getJson("/api/recurring-documents/{$document->ulid}/runs")
         ->assertForbidden()
         ->assertJsonPath('error_code', 'company.scope_forbidden');
+});
+
+test('cross-company unit references are rejected on create and update while shared units stay allowed', function () {
+    $companyB = Company::factory()->create();
+    $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+    $customerB = Customer::factory()->active()->create(['branch_id' => $branchB->id]);
+    $unitB = Unit::factory()->create(['company_id' => $companyB->id]);
+    $ownUnit = Unit::factory()->create(['company_id' => $this->company->id]);
+    $sharedUnit = Unit::factory()->create(['company_id' => null]);
+
+    postJson('/api/recurring-documents', recurringDocumentPayload([
+        'lines' => [['unit_id' => $unitB->id]],
+    ]))->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    postJson('/api/recurring-documents', recurringDocumentPayload([
+        'lines' => [['unit_id' => "0{$unitB->id}"]],
+    ]))->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $sharedDocument = recurringDocumentCreate([
+        'lines' => [['unit_id' => $sharedUnit->id]],
+    ]);
+    expect($sharedDocument->lines()->first()->unit_id)->toBe($sharedUnit->id);
+
+    $ownDocument = recurringDocumentCreate([
+        'lines' => [['unit_id' => $ownUnit->id]],
+    ]);
+
+    putJson("/api/recurring-documents/{$ownDocument->ulid}", [
+        'lines' => [
+            [
+                'account_id' => $this->revenueAccount->id,
+                'unit_id' => $unitB->id,
+                'description' => 'Baris dengan satuan perusahaan lain',
+                'quantity' => 1,
+                'unit_price' => 100000,
+                'discount_percent' => 0,
+                'tax_percent' => 0,
+            ],
+        ],
+    ])->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+    expect($ownDocument->lines()->first()->unit_id)->toBe($ownUnit->id);
+
+    Sanctum::actingAs(createCompanyUser($companyB, recurringDocumentPermissions()), ['*']);
+
+    postJson('/api/recurring-documents', recurringDocumentPayload([
+        'branch_id' => $branchB->id,
+        'customer_id' => $customerB->id,
+        'lines' => [['unit_id' => $ownUnit->id]],
+    ]))->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $sharedResponse = postJson('/api/recurring-documents', recurringDocumentPayload([
+        'branch_id' => $branchB->id,
+        'customer_id' => $customerB->id,
+        'lines' => [['unit_id' => $sharedUnit->id]],
+    ]))->assertCreated();
+
+    expect(
+        RecurringDocument::query()
+            ->where('ulid', $sharedResponse->json('data.ulid'))
+            ->firstOrFail()
+            ->lines()
+            ->first()
+            ->unit_id
+    )->toBe($sharedUnit->id);
+
+    Sanctum::actingAs($this->user, ['*']);
+
+    $foreignDocument = RecurringDocument::factory()->create([
+        'company_id' => $this->company->id,
+        'branch_id' => $this->branch->id,
+        'customer_id' => $this->customer->id,
+        'document_type' => RecurringDocument::TYPE_CUSTOMER_INVOICE,
+        'next_run_date' => '2026-06-15',
+        'status' => RecurringDocument::STATUS_ACTIVE,
+    ]);
+    RecurringDocumentLine::factory()->create([
+        'recurring_document_id' => $foreignDocument->id,
+        'account_id' => $this->revenueAccount->id,
+        'unit_id' => $unitB->id,
+    ]);
+
+    postJson("/api/recurring-documents/{$foreignDocument->ulid}/run-now")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'recurring_document.generation_failed');
+
+    expect(CustomerInvoice::query()->count())->toBe(0)
+        ->and(RecurringDocumentRun::query()->where('recurring_document_id', $foreignDocument->id)->sole()->status)
+        ->toBe(RecurringDocumentRun::STATUS_FAILED);
+});
+
+test('failure handler never overwrites an existing successful run for the same scheduled date', function (string $status) {
+    $document = recurringDocumentCreate(['generation_mode' => 'auto_post']);
+    $winner = null;
+
+    $mock = Mockery::mock(AssertPeriodOpenForPostingAction::class);
+    $mock->shouldReceive('execute')
+        ->once()
+        ->andReturnUsing(function () use ($document, $status, &$winner): void {
+            DB::afterRollBack(function () use ($document, $status, &$winner): void {
+                $winner = RecurringDocumentRun::factory()->create([
+                    'recurring_document_id' => $document->id,
+                    'company_id' => $document->company_id,
+                    'scheduled_date' => '2026-06-15',
+                    'status' => $status,
+                    'customer_invoice_id' => null,
+                    'supplier_bill_id' => null,
+                    'idempotency_key' => ExecuteRecurringDocumentAction::idempotencyKey($document->id, '2026-06-15'),
+                    'error_message' => null,
+                    'executed_by' => null,
+                    'executed_at' => now(),
+                ]);
+            });
+
+            throw ValidationException::withMessages([
+                'entry_date' => __('period_closings.posting_locked', ['date' => '2026-06-15']),
+            ]);
+        });
+
+    app()->instance(AssertPeriodOpenForPostingAction::class, $mock);
+
+    postJson("/api/recurring-documents/{$document->ulid}/run-now")
+        ->assertOk()
+        ->assertJsonPath('data.status', $status)
+        ->assertJsonPath('data.scheduled_date', '2026-06-15');
+
+    expect($winner)->not->toBeNull();
+    $fresh = $winner->fresh();
+    expect($fresh->status)->toBe($status)
+        ->and($fresh->error_message)->toBeNull()
+        ->and(RecurringDocumentRun::query()->where('recurring_document_id', $document->id)->count())->toBe(1);
+})->with([
+    'generated' => [RecurringDocumentRun::STATUS_GENERATED],
+    'posted' => [RecurringDocumentRun::STATUS_POSTED],
+]);
+
+test('changing document_type without lines revalidates existing lines against tax direction', function () {
+    $document = recurringDocumentCreate([
+        'lines' => [
+            [
+                'tax_rule_id' => $this->outputRule->id,
+                'quantity' => 1,
+                'unit_price' => 1000000,
+                'discount_percent' => 0,
+                'tax_percent' => 0,
+            ],
+        ],
+    ]);
+
+    putJson("/api/recurring-documents/{$document->ulid}", [
+        'document_type' => 'supplier_bill',
+        'supplier_id' => $this->supplier->id,
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['lines.0.tax_rule_id']);
+
+    $fresh = $document->fresh();
+    expect($fresh->document_type)->toBe(RecurringDocument::TYPE_CUSTOMER_INVOICE)
+        ->and($fresh->customer_id)->toBe($this->customer->id)
+        ->and($fresh->supplier_id)->toBeNull();
+});
+
+test('scheduler due query uses composite index and chunked processing', function () {
+    expect(Schema::hasIndex('recurring_documents', 'rd_status_next_run_idx'))->toBeTrue();
+
+    recurringDocumentCreate();
+    $queries = [];
+
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    artisan('recurring-documents:run')->assertSuccessful();
+
+    $dueQuery = collect($queries)->first(
+        fn (string $sql): bool => str_contains($sql, 'recurring_documents')
+            && str_contains($sql, 'next_run_date')
+            && str_contains($sql, 'limit 100'),
+    );
+
+    expect($dueQuery)->not->toBeNull()
+        ->and(strtolower($dueQuery))->not->toContain('date(');
+});
+
+test('updating with null nullable numeric fields falls back to defaults', function () {
+    $document = recurringDocumentCreate([
+        'payment_term_days' => 45,
+        'interval_count' => 2,
+    ]);
+
+    putJson("/api/recurring-documents/{$document->ulid}", [
+        'payment_term_days' => null,
+        'interval_count' => null,
+    ])->assertOk()
+        ->assertJsonPath('data.payment_term_days', 30)
+        ->assertJsonPath('data.interval_count', 1);
 });

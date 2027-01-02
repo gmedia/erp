@@ -71,39 +71,39 @@ Schedule::command('recurring-journals:execute')->daily();
 
 // Dokumen berulang AR/AP (#2353): hanya jadwal aktif yang jatuh tempo <= hari ini.
 Artisan::command('recurring-documents:run', function () {
-    $dueDocuments = RecurringDocument::due()
-        ->orderBy('next_run_date')
-        ->orderBy('id')
-        ->get();
-
-    if ($dueDocuments->isEmpty()) {
-        $this->info('No recurring documents due for execution.');
-
-        return Command::SUCCESS;
-    }
-
     $action = app(ExecuteRecurringDocumentAction::class);
+    $processed = 0;
     $executed = 0;
     $failed = 0;
 
-    foreach ($dueDocuments as $document) {
-        try {
-            $run = $action->execute($document);
+    RecurringDocument::due()->chunkById(100, function ($dueDocuments) use ($action, &$processed, &$executed, &$failed): void {
+        foreach ($dueDocuments as $document) {
+            $processed++;
 
-            if (in_array($run->status, [RecurringDocumentRun::STATUS_GENERATED, RecurringDocumentRun::STATUS_POSTED], true)) {
-                $executed++;
-                $this->line("  ✓ Generated: {$document->code} — {$document->name}");
-            } else {
-                $this->line("  - Skipped: {$document->code} — {$document->name} ({$run->status})");
+            try {
+                $run = $action->execute($document);
+
+                if (in_array($run->status, [RecurringDocumentRun::STATUS_GENERATED, RecurringDocumentRun::STATUS_POSTED], true)) {
+                    $executed++;
+                    $this->line("  ✓ Generated: {$document->code} — {$document->name}");
+                } else {
+                    $this->line("  - Skipped: {$document->code} — {$document->name} ({$run->status})");
+                }
+            } catch (Throwable $exception) {
+                $failed++;
+                $this->error("  ✗ Failed: {$document->code} — {$document->name} — {$exception->getMessage()}");
+                Log::error('Recurring document execution failed', [
+                    'recurring_document_id' => $document->id,
+                    'error' => $exception->getMessage(),
+                ]);
             }
-        } catch (Throwable $exception) {
-            $failed++;
-            $this->error("  ✗ Failed: {$document->code} — {$document->name} — {$exception->getMessage()}");
-            Log::error('Recurring document execution failed', [
-                'recurring_document_id' => $document->id,
-                'error' => $exception->getMessage(),
-            ]);
         }
+    });
+
+    if ($processed === 0) {
+        $this->info('No recurring documents due for execution.');
+
+        return Command::SUCCESS;
     }
 
     $this->info("Done. Executed: {$executed}, Failed: {$failed}");

@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\HasCompanyUniqueRules;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\RecurringDocument;
+use App\Models\RecurringDocumentLine;
 use App\Models\TaxRule;
 use App\Services\Tax\LineTaxSnapshotCalculator;
 use App\Support\Validation\StrictPositiveInt;
@@ -137,7 +138,13 @@ abstract class AbstractRecurringDocumentRequest extends AuthorizedFormRequest
                 $validator->errors()->add('end_date', __('recurring_document.invalid_period'));
             }
 
-            $this->validateLineTaxRules($validator, $type);
+            $this->validateLineTaxRules(
+                $validator,
+                $type,
+                $existing,
+                $typeChanged,
+                array_key_exists('lines', $input),
+            );
         }];
     }
 
@@ -148,20 +155,37 @@ abstract class AbstractRecurringDocumentRequest extends AuthorizedFormRequest
         return $this->usesSometimes() ? 'required_with:lines' : 'required';
     }
 
-    private function validateLineTaxRules(Validator $validator, mixed $type): void
-    {
+    private function validateLineTaxRules(
+        Validator $validator,
+        mixed $type,
+        ?RecurringDocument $existing,
+        bool $typeChanged,
+        bool $linesProvided,
+    ): void {
+        if (! in_array($type, RecurringDocument::DOCUMENT_TYPES, true)) {
+            return;
+        }
+
         $lines = $this->input('lines');
 
-        if (
-            ! is_array($lines)
-            || ! in_array($type, RecurringDocument::DOCUMENT_TYPES, true)
-        ) {
+        if ($linesProvided) {
+            if (! is_array($lines)) {
+                return;
+            }
+
+            $sourceLines = $lines;
+        } elseif ($existing !== null && $typeChanged) {
+            $sourceLines = $existing->lines()
+                ->get(['id', 'tax_rule_id'])
+                ->map(static fn (RecurringDocumentLine $line): array => ['tax_rule_id' => $line->tax_rule_id])
+                ->all();
+        } else {
             return;
         }
 
         $ids = [];
 
-        foreach ($lines as $index => $line) {
+        foreach ($sourceLines as $index => $line) {
             if (! is_array($line)) {
                 continue;
             }

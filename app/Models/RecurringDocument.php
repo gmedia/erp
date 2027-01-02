@@ -268,7 +268,7 @@ class RecurringDocument extends Model
 
         return $query
             ->where('status', self::STATUS_ACTIVE)
-            ->whereDate('next_run_date', '<=', $asOf);
+            ->where('next_run_date', '<=', $asOf);
     }
 
     /**

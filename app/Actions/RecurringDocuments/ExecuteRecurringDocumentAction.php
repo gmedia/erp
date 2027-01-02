@@ -15,8 +15,11 @@ use App\Models\RecurringDocument;
 use App\Models\RecurringDocumentLine;
 use App\Models\RecurringDocumentRun;
 use App\Models\SupplierBill;
+use App\Models\Unit;
 use App\Services\Sales\CustomerInvoiceNumberGenerator;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -84,16 +87,9 @@ class ExecuteRecurringDocumentAction
                 $idempotencyKey = self::idempotencyKey((int) $locked->id, $scheduledDate);
 
                 /** @var RecurringDocumentRun|null $existing */
-                $existing = RecurringDocumentRun::query()
-                    ->where('recurring_document_id', $locked->id)
-                    ->whereDate('scheduled_date', $scheduledDate)
-                    ->lockForUpdate()
-                    ->first();
+                $existing = $this->findRunForDate((int) $locked->id, $scheduledDate, true);
 
-                if (
-                    $existing !== null
-                    && in_array($existing->status, [RecurringDocumentRun::STATUS_GENERATED, RecurringDocumentRun::STATUS_POSTED], true)
-                ) {
+                if ($existing !== null && $this->isSuccessfulRun($existing)) {
                     return $existing;
                 }
 
@@ -111,7 +107,6 @@ class ExecuteRecurringDocumentAction
                     'company_id' => (int) $locked->company_id,
                     'scheduled_date' => $scheduledDate,
                     'idempotency_key' => $idempotencyKey,
-                    'existing_id' => $existing?->id,
                 ];
 
                 $fiscalYear = $this->resolveFiscalYear($scheduledDate);
@@ -143,6 +138,8 @@ class ExecuteRecurringDocumentAction
                             'lines' => __('recurring_document.account_required'),
                         ]);
                     }
+
+                    $this->assertLineUnitsBelongToCompany($locked);
 
                     [$documentId, $runStatus] = $locked->isCustomerInvoice()
                         ? $this->generateCustomerInvoice($locked, $fiscalYear, $scheduledDate, $userId)
@@ -183,37 +180,137 @@ class ExecuteRecurringDocumentAction
                 throw $exception;
             }
 
-            $failed = DB::transaction(function () use ($failureContext, $userId, $exception): RecurringDocumentRun {
-                $existing = $failureContext['existing_id'] !== null
-                    ? RecurringDocumentRun::query()->whereKey($failureContext['existing_id'])->lockForUpdate()->first()
-                    : RecurringDocumentRun::query()
-                        ->where('recurring_document_id', $failureContext['document_id'])
-                        ->whereDate('scheduled_date', $failureContext['scheduled_date'])
-                        ->lockForUpdate()
-                        ->first();
+            $failed = $this->recordFailure($failureContext, $userId, $exception);
 
-                $run = $this->runForSave($existing, $failureContext['idempotency_key']);
-                $run->fill([
-                    'recurring_document_id' => $failureContext['document_id'],
-                    'company_id' => $failureContext['company_id'],
-                    'scheduled_date' => $failureContext['scheduled_date'],
-                    'status' => RecurringDocumentRun::STATUS_FAILED,
-                    'customer_invoice_id' => null,
-                    'supplier_bill_id' => null,
-                    'idempotency_key' => $failureContext['idempotency_key'],
-                    'error_message' => $this->safeMessage($exception),
-                    'executed_by' => $userId,
-                    'executed_at' => now(),
-                ])->save();
-
-                return $run;
-            });
+            if ($this->isSuccessfulRun($failed)) {
+                return $failed;
+            }
 
             throw ApiErrorException::translated(
                 422,
                 'recurring_document.generation_failed',
                 'recurring_document.generation_failed',
             )->withMeta(['run_ulid' => $failed->ulid]);
+        }
+    }
+
+    /**
+     * Catat kegagalan tanpa menimpa run yang sudah sukses (generated/posted) akibat eksekusi paralel.
+     *
+     * @param  array{document_id: int, company_id: int, scheduled_date: string, idempotency_key: string}  $context
+     */
+    private function recordFailure(array $context, ?int $userId, Throwable $exception): RecurringDocumentRun
+    {
+        try {
+            return $this->persistFailure($context, $userId, $exception);
+        } catch (QueryException $duplicate) {
+            if (! $this->isDuplicateKeyException($duplicate)) {
+                throw $duplicate;
+            }
+
+            try {
+                return $this->persistFailure($context, $userId, $exception);
+            } catch (QueryException $retryDuplicate) {
+                if (! $this->isDuplicateKeyException($retryDuplicate)) {
+                    throw $retryDuplicate;
+                }
+
+                $winner = DB::transaction(
+                    fn (): ?RecurringDocumentRun => $this->findRunForDate(
+                        $context['document_id'],
+                        $context['scheduled_date'],
+                        true,
+                    ),
+                );
+
+                if ($winner !== null) {
+                    return $winner;
+                }
+
+                throw $retryDuplicate;
+            }
+        }
+    }
+
+    private function isDuplicateKeyException(QueryException $exception): bool
+    {
+        return $exception instanceof UniqueConstraintViolationException
+            || ((string) $exception->getCode() === '23000' && (int) ($exception->errorInfo[1] ?? 0) === 1062);
+    }
+
+    /**
+     * @param  array{document_id: int, company_id: int, scheduled_date: string, idempotency_key: string}  $context
+     */
+    private function persistFailure(array $context, ?int $userId, Throwable $exception): RecurringDocumentRun
+    {
+        return DB::transaction(function () use ($context, $userId, $exception): RecurringDocumentRun {
+            RecurringDocument::query()->whereKey($context['document_id'])->lockForUpdate()->first();
+
+            $existing = $this->findRunForDate($context['document_id'], $context['scheduled_date'], true);
+
+            if ($existing !== null && $this->isSuccessfulRun($existing)) {
+                return $existing;
+            }
+
+            $run = $this->runForSave($existing, $context['idempotency_key']);
+            $run->fill([
+                'recurring_document_id' => $context['document_id'],
+                'company_id' => $context['company_id'],
+                'scheduled_date' => $context['scheduled_date'],
+                'status' => RecurringDocumentRun::STATUS_FAILED,
+                'customer_invoice_id' => null,
+                'supplier_bill_id' => null,
+                'idempotency_key' => $context['idempotency_key'],
+                'error_message' => $this->safeMessage($exception),
+                'executed_by' => $userId,
+                'executed_at' => now(),
+            ])->save();
+
+            return $run;
+        });
+    }
+
+    private function findRunForDate(int $documentId, string $scheduledDate, bool $lock = false): ?RecurringDocumentRun
+    {
+        $query = RecurringDocumentRun::query()
+            ->where('recurring_document_id', $documentId)
+            ->where('scheduled_date', $scheduledDate);
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
+    }
+
+    private function isSuccessfulRun(RecurringDocumentRun $run): bool
+    {
+        return in_array($run->status, [RecurringDocumentRun::STATUS_GENERATED, RecurringDocumentRun::STATUS_POSTED], true);
+    }
+
+    private function assertLineUnitsBelongToCompany(RecurringDocument $document): void
+    {
+        $unitIds = $document->lines
+            ->pluck('unit_id')
+            ->filter(static fn (mixed $unitId): bool => $unitId !== null)
+            ->map(static fn (mixed $unitId): int => (int) $unitId)
+            ->unique()
+            ->values();
+
+        if ($unitIds->isEmpty()) {
+            return;
+        }
+
+        $hasForeignUnit = Unit::query()
+            ->whereKey($unitIds->all())
+            ->whereNotNull('company_id')
+            ->where('company_id', '!=', (int) $document->company_id)
+            ->exists();
+
+        if ($hasForeignUnit) {
+            throw ValidationException::withMessages([
+                'lines' => __('recurring_document.unit_company_invalid'),
+            ]);
         }
     }
 
