@@ -17,8 +17,12 @@ use App\Models\JournalEntry;
 use App\Models\PortalAccount;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
+use App\Models\TaxDocumentLine;
+use App\Models\TaxGroup;
+use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\ExportStorage;
@@ -336,6 +340,87 @@ function vendorPortalBillPayload(PurchaseOrder $purchaseOrder, string $uploadId,
     ];
 }
 
+/**
+ * Aturan PPN masukan PMK 131/2024 (12% x 11/12 = 11% efektif) untuk perusahaan world.
+ *
+ * @param  array{company: Company, coa: array<string, mixed>}  $world
+ * @param  array<string, mixed>  $overrides
+ */
+function vendorPortalInputTaxRule(array $world, array $overrides = []): TaxRule
+{
+    $group = TaxGroup::factory()->create([
+        'company_id' => $world['company']->id,
+        'is_active' => true,
+    ]);
+
+    $inputVat = Account::query()
+        ->where('coa_version_id', $world['coa']['coa_version']->id)
+        ->where('code', '11400')
+        ->first();
+
+    if ($inputVat === null) {
+        $inputVat = Account::query()->create([
+            'coa_version_id' => $world['coa']['coa_version']->id,
+            'code' => '11400',
+            'name' => 'PPN Masukan',
+            'type' => 'asset',
+            'sub_type' => 'current_asset',
+            'normal_balance' => 'debit',
+            'level' => 1,
+            'is_active' => true,
+            'is_cash_flow' => false,
+        ]);
+    }
+
+    return TaxRule::factory()->create(array_merge([
+        'company_id' => $world['company']->id,
+        'tax_group_id' => $group->id,
+        'code' => 'PPN-IN-12-NL',
+        'name' => 'PPN Masukan 12% DPP Nilai Lain',
+        'tax_type' => 'ppn_input',
+        'rate_percent' => '12.0000',
+        'dpp_basis_type' => 'dpp_nilai_lain',
+        'dpp_multiplier' => '0.91666667',
+        'is_inclusive' => false,
+        'is_withholding' => false,
+        'is_creditable' => true,
+        'account_id' => $inputVat->id,
+        'effective_from' => '2026-01-01',
+        'effective_to' => null,
+        'is_active' => true,
+    ], $overrides));
+}
+
+/**
+ * PO 10 x 100.000 dengan snapshot pajak PMK 131/2024 pada barisnya.
+ *
+ * @param  array<string, mixed>  $world
+ * @param  array<string, mixed>  $ruleOverrides
+ * @return array{0: PurchaseOrder, 1: PurchaseOrderItem, 2: TaxRule}
+ */
+function vendorPortalTaxedPurchaseOrder(array $world, array $ruleOverrides = []): array
+{
+    $rule = vendorPortalInputTaxRule($world, $ruleOverrides);
+    $purchaseOrder = vendorPortalPurchaseOrder($world, [
+        'subtotal' => '1000000.00',
+        'tax_amount' => '110000.00',
+        'discount_amount' => '0.00',
+        'grand_total' => '1110000.00',
+    ], [
+        'quantity' => '10.00',
+        'unit_price' => '100000.00',
+        'discount_percent' => '0.00',
+        'tax_percent' => '12.00',
+        'tax_rule_id' => $rule->id,
+        'dpp_multiplier_snapshot' => '0.91666667',
+        'dpp_amount' => '916666.67',
+        'tax_amount' => '110000.00',
+        'line_total' => '1110000.00',
+    ]);
+
+    return [$purchaseOrder, $purchaseOrder->items()->firstOrFail(), $rule];
+}
+
 beforeEach(function (): void {
     config()->set('uploads.disk', 'local');
     config()->set('uploads.chunks_disk', 'local');
@@ -477,6 +562,98 @@ test('alur chunk upload 1 MB lalu pengajuan tagihan draft tanpa jurnal GL', func
         ->and($upload->used_at)->not->toBeNull();
 
     expect(JournalEntry::query()->where('source_type', SupplierBill::class)->where('source_id', $bill->id)->exists())->toBeFalse();
+});
+
+test('pengajuan tagihan vendor penuh mewarisi snapshot aturan pajak PMK 131/2024 dari PO', function (): void {
+    $world = vendorPortalWorld();
+    $token = vendorPortalLogin($world);
+    [$purchaseOrder, $purchaseOrderItem, $rule] = vendorPortalTaxedPurchaseOrder($world);
+
+    // Mutasi aturan hidup setelah PO dibuat: tagihan wajib memakai multiplier snapshot PO (11/12).
+    $rule->update(['dpp_multiplier' => '1.00000000']);
+
+    $response = postJson(
+        '/api/portal/v1/vendor/bills',
+        vendorPortalBillPayload($purchaseOrder, vendorPortalUpload($token)),
+        vendorPortalHeaders($token),
+    )->assertCreated()
+        ->assertJsonPath('data.status', 'draft')
+        ->assertJsonPath('data.subtotal', '1000000.00')
+        ->assertJsonPath('data.tax_amount', '110000.00')
+        ->assertJsonPath('data.grand_total', '1110000.00');
+
+    $bill = SupplierBill::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
+    $item = $bill->items()->firstOrFail();
+
+    expect($item->purchase_order_item_id)->toBe($purchaseOrderItem->id)
+        ->and($item->tax_rule_id)->toBe($rule->id)
+        ->and((string) $item->tax_percent)->toBe('12.00')
+        ->and((string) $item->dpp_multiplier_snapshot)->toBe('0.91666667')
+        ->and((string) $item->dpp_amount)->toBe('916666.67')
+        ->and((string) $item->tax_amount)->toBe('110000.00')
+        ->and((string) $item->line_total)->toBe('1110000.00')
+        ->and((string) $bill->subtotal)->toBe('1000000.00')
+        ->and((string) $bill->discount_amount)->toBe('0.00')
+        ->and((string) $bill->tax_amount)->toBe('110000.00')
+        ->and((string) $bill->grand_total)->toBe('1110000.00')
+        // Draf portal menyimpan snapshot di baris; tidak membuat tax_document_lines yatim.
+        ->and(TaxDocumentLine::query()
+            ->where('taxable_type', SupplierBill::class)
+            ->where('taxable_id', $bill->id)
+            ->count())->toBe(0);
+});
+
+test('pengajuan tagihan vendor parsial menghitung ulang snapshot pajak sesuai kuantitas ditagih', function (): void {
+    $world = vendorPortalWorld();
+    $token = vendorPortalLogin($world);
+    [$purchaseOrder, , $rule] = vendorPortalTaxedPurchaseOrder($world);
+
+    $payload = vendorPortalBillPayload($purchaseOrder, vendorPortalUpload($token));
+    $payload['items'][0]['quantity'] = '3.00';
+
+    $response = postJson('/api/portal/v1/vendor/bills', $payload, vendorPortalHeaders($token))
+        ->assertCreated()
+        ->assertJsonPath('data.subtotal', '300000.00')
+        ->assertJsonPath('data.tax_amount', '33000.00')
+        ->assertJsonPath('data.grand_total', '333000.00');
+
+    $bill = SupplierBill::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
+    $item = $bill->items()->firstOrFail();
+
+    expect($item->tax_rule_id)->toBe($rule->id)
+        ->and((string) $item->quantity)->toBe('3.00')
+        ->and((string) $item->dpp_multiplier_snapshot)->toBe('0.91666667')
+        ->and((string) $item->dpp_amount)->toBe('275000.00')
+        ->and((string) $item->tax_amount)->toBe('33000.00')
+        ->and((string) $item->line_total)->toBe('333000.00')
+        ->and((string) $bill->subtotal)->toBe('300000.00')
+        ->and((string) $bill->tax_amount)->toBe('33000.00')
+        ->and((string) $bill->grand_total)->toBe('333000.00');
+});
+
+test('pengajuan tagihan vendor untuk baris PO lama tanpa tax_rule_id tetap memakai perilaku manual', function (): void {
+    $world = vendorPortalWorld();
+    $token = vendorPortalLogin($world);
+    $purchaseOrder = vendorPortalPurchaseOrder($world);
+
+    $response = postJson(
+        '/api/portal/v1/vendor/bills',
+        vendorPortalBillPayload($purchaseOrder, vendorPortalUpload($token)),
+        vendorPortalHeaders($token),
+    )->assertCreated()
+        ->assertJsonPath('data.subtotal', '10000.00')
+        ->assertJsonPath('data.tax_amount', '1100.00')
+        ->assertJsonPath('data.grand_total', '11100.00');
+
+    $bill = SupplierBill::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
+    $item = $bill->items()->firstOrFail();
+
+    expect($item->tax_rule_id)->toBeNull()
+        ->and($item->dpp_multiplier_snapshot)->toBeNull()
+        ->and($item->dpp_amount)->toBeNull()
+        ->and($item->tax_amount)->toBeNull()
+        ->and((string) $item->tax_percent)->toBe('11.00')
+        ->and((string) $item->line_total)->toBe('11100.00');
 });
 
 test('tagihan vendor menolak PO draft, kuantitas melebihi PO, dan harga melebihi PO', function (): void {
