@@ -47,7 +47,7 @@ cleanup() {
     local php_code="Laravel\\Sanctum\\PersonalAccessToken::whereKey((int) ${TOKEN_ID})->delete();"
     if [[ -x ./vendor/bin/sail ]] && ./vendor/bin/sail artisan tinker --execute="$php_code" >/dev/null 2>&1; then
       echo "Temporary Sanctum token revoked." >&2
-    elif docker exec erp-laravel.test-1 php artisan tinker --execute="$php_code" >/dev/null 2>&1; then
+    elif docker exec -u sail erp-laravel.test-1 php artisan tinker --execute="$php_code" >/dev/null 2>&1; then
       echo "Temporary Sanctum token revoked." >&2
     else
       echo "Warning: could not revoke temporary Sanctum token id ${TOKEN_ID}." >&2
