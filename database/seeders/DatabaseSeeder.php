@@ -304,6 +304,8 @@ class DatabaseSeeder extends Seeder
             // Field kustom lintas entity, nilai realistis, dan definisi laporan pivot (T6A-PR10, #1422).
             // Dijalankan setelah master dan transaksi demo tersedia agar record sasaran sudah ada.
             DemoCustomFieldPivotSeeder::class,
+            // Template dokumen berulang AR/AP di semua status dan mode (#2353); tanpa faktur/jurnal.
+            DemoRecurringDocumentsSeeder::class,
         ]);
 
         // Drop-in demo seeders: database/seeders/demo/*.php (anonymous Seeder instances).
