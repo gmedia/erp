@@ -21,6 +21,8 @@ class IndexPurchaseRfqsAction
                 'purchaseRequest:id,ulid,pr_number,status',
                 'awardedSupplier:id,ulid,name',
                 'awardedPurchaseOrder:id,ulid,po_number,status',
+                'creator:id,name',
+                'updater:id,name',
             ])
             ->withCount(['items', 'suppliers', 'quotes']);
 

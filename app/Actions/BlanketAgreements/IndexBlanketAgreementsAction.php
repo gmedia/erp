@@ -43,7 +43,7 @@ class IndexBlanketAgreementsAction
 
         $search = $request->validated('search');
         if (is_string($search) && trim($search) !== '') {
-            $term = '%' . trim($search) . '%';
+            $term = '%' . addcslashes(trim($search), '%_\\') . '%';
             $query->where(function ($builder) use ($term): void {
                 $builder->where('number', 'like', $term)
                     ->orWhere('title', 'like', $term)
