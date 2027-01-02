@@ -144,10 +144,22 @@ class ExternalWriteApiController extends Controller
             ]);
         }
 
+        $productCodes = [];
+
+        foreach ($validated['items'] as $row) {
+            $productCodes[] = trim((string) $row['product_code']);
+        }
+
+        $productsByCode = $this->loadOrderProductsByCode($apiKey, $productCodes);
+        $foreignProductCodes = $this->loadForeignOrderProductCodes($productCodes, $productsByCode);
         $items = [];
 
         foreach ($validated['items'] as $index => $row) {
-            $product = $this->resolveProductForOrder($apiKey, (string) $row['product_code']);
+            $code = trim((string) $row['product_code']);
+            $product = $this->resolveProductForOrder(
+                $productsByCode[strtolower($code)] ?? null,
+                isset($foreignProductCodes[strtolower($code)]),
+            );
 
             if ($apiKey->branch_id !== null && $product->branch_id !== null
                 && (int) $product->branch_id !== (int) $apiKey->branch_id) {
@@ -444,21 +456,75 @@ class ExternalWriteApiController extends Controller
         return (int) $customer->company_id === $companyId;
     }
 
-    private function resolveProductForOrder(ApiKey $apiKey, string $code): Product
+    /**
+     * @param  list<string>  $codes
+     * @return array<string, Product>
+     */
+    private function loadOrderProductsByCode(ApiKey $apiKey, array $codes): array
     {
-        $candidates = Product::query()->where('code', trim($code))->orderBy('id')->get();
+        $uniqueCodes = array_values(array_unique($codes));
 
-        if ($candidates->isEmpty()) {
-            throw ApiErrorException::translated(404, 'external_api.reference_not_found', 'external_api.reference_not_found');
+        if ($uniqueCodes === []) {
+            return [];
         }
 
-        $visible = $candidates->first(fn (Product $product): bool => (int) $product->company_id === (int) $apiKey->company_id);
+        $products = Product::query()
+            ->where('company_id', $apiKey->company_id)
+            ->whereIn('code', $uniqueCodes)
+            ->orderBy('id')
+            ->get(['id', 'company_id', 'branch_id', 'code', 'name', 'type', 'selling_price']);
 
-        if ($visible === null) {
+        $productsByCode = [];
+
+        foreach ($products as $product) {
+            $productsByCode[strtolower(trim((string) $product->code))] ??= $product;
+        }
+
+        return $productsByCode;
+    }
+
+    /**
+     * Codes not found in the API key company may still exist elsewhere and must answer 403, not 404.
+     *
+     * @param  list<string>  $codes
+     * @param  array<string, Product>  $productsByCode
+     * @return array<string, true>
+     */
+    private function loadForeignOrderProductCodes(array $codes, array $productsByCode): array
+    {
+        $missingCodes = [];
+
+        foreach (array_unique($codes) as $code) {
+            if (! isset($productsByCode[strtolower($code)])) {
+                $missingCodes[] = $code;
+            }
+        }
+
+        if ($missingCodes === []) {
+            return [];
+        }
+
+        $foreignCodes = Product::query()
+            ->whereIn('code', $missingCodes)
+            ->pluck('code')
+            ->map(static fn (mixed $code): string => strtolower(trim((string) $code)))
+            ->unique()
+            ->all();
+
+        return array_fill_keys($foreignCodes, true);
+    }
+
+    private function resolveProductForOrder(?Product $product, bool $existsOutsideCompany): Product
+    {
+        if ($product !== null) {
+            return $product;
+        }
+
+        if ($existsOutsideCompany) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
 
-        return $visible;
+        throw ApiErrorException::translated(404, 'external_api.reference_not_found', 'external_api.reference_not_found');
     }
 
     /**

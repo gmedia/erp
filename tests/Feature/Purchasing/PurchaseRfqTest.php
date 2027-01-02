@@ -15,6 +15,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -799,4 +800,38 @@ test('permission middleware protects read, create, edit, delete, and award actio
         'supplier_id' => $fixture['supplierA']->id,
         'warehouse_id' => $fixture['warehouse']->id,
     ])->assertForbidden();
+});
+
+test('index eager-loads creator and updater without per-row lazy queries', function () {
+    $company = purchaseRfqDefaultCompany();
+    $fixture = purchaseRfqSetup($company);
+    $creator = User::factory()->create(['name' => 'Pembuat RFQ']);
+    $updater = User::factory()->create(['name' => 'Penyunting RFQ']);
+
+    foreach (range(1, 12) as $number) {
+        PurchaseRfq::factory()->create([
+            'company_id' => $company->id,
+            'branch_id' => $fixture['branch']->id,
+            'number' => sprintf('RFQ-PERF-%04d', $number),
+            'created_by' => $creator->id,
+            'updated_by' => $updater->id,
+        ]);
+    }
+
+    purchaseRfqBranchActor($fixture['branch'], ['purchase_rfq']);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $response = getJson('/api/purchase-rfqs?per_page=15')->assertOk();
+        $queryCount = count(DB::getQueryLog());
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($response->json('meta.total'))->toBe(12)
+        ->and($response->json('data.0.creator.name'))->toBe('Pembuat RFQ')
+        ->and($response->json('data.0.updater.name'))->toBe('Penyunting RFQ')
+        ->and($queryCount)->toBeLessThanOrEqual(12);
 });
