@@ -18,6 +18,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 |---|---|---|---|
 | `budget.not_draft` | 422 | `DELETE /api/budgets/{budget}`, `POST /api/budgets/{budget}/approve` | Only draft budgets can be deleted / approved. |
 | `budget.not_approved` | 422 | `POST /api/budgets/{budget}/lock` | Only approved budgets can be locked. |
+| `budget.revision_requires_active_budget` | 422 | `POST /api/budgets/{budget}/revisions` | Only approved or locked budgets can be revised. |
+| `budget.revision_line_invalid` | 422 | `POST /api/budgets/{budget}/revisions` | Each revision line must reference a line of this budget. |
+| `budget.revision_not_draft` | 422 | `POST /api/budgets/{budget}/revisions/{revision}/approve`, `POST /api/budgets/{budget}/revisions/{revision}/reject`, `DELETE /api/budgets/{budget}/revisions/{revision}` | Only draft revisions can be approved, rejected, or deleted. |
+| `budget.revision_stale` | 409 | `POST /api/budgets/{budget}/revisions/{revision}/approve` | This revision is stale because the budget changed after the revision was created. |
+| `budget.alert_already_acknowledged` | 422 | `POST /api/budget-alerts/{alert}/acknowledge` | Only open budget alerts can be acknowledged. |
 | `account.has_child_accounts` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with child accounts. |
 | `account.has_journal_entries` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with journal entries. |
 | `journal_entry.posted_cannot_be_deleted` | 403 | `DELETE /api/journal-entries/{journal_entry}` | Posted journal entries cannot be deleted. |

@@ -57,6 +57,10 @@ return [
             'label' => 'Support ticket SLA escalation',
             'channels' => ['database'],
         ],
+        'budget.threshold_alert' => [
+            'label' => 'Budget threshold alert',
+            'channels' => ['database'],
+        ],
     ],
 
     'push' => [

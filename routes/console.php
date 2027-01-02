@@ -10,6 +10,7 @@ use App\Actions\SecurityLogs\PruneSecurityLogsAction;
 use App\Actions\Uploads\CleanupChunkedUploadsAction;
 use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
+use App\Console\Commands\CheckBudgetThresholdsCommand;
 use App\Console\Commands\CleanupSocialLoginTickets;
 use App\Console\Commands\EscalateSupportTicketSlaCommand;
 use App\Console\Commands\FillSalesBackordersCommand;
@@ -271,6 +272,12 @@ Schedule::command('uploads:cleanup')
 
 Schedule::command('vehicle-loans:cleanup')->dailyAt('02:00');
 Schedule::command('vehicle-loans:notify-overdue')->everyThirtyMinutes();
+
+// Peringatan ambang anggaran 80/90/100% (#2357): evaluasi harian, idempoten lewat idempotency_key.
+Schedule::command(CheckBudgetThresholdsCommand::class)
+    ->dailyAt('05:00')
+    ->withoutOverlapping()
+    ->name('check-budget-thresholds');
 
 Schedule::command(GenerateScheduledAssetMaintenancesCommand::class)
     ->dailyAt('06:00')
