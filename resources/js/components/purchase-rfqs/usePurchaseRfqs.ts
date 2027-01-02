@@ -95,7 +95,9 @@ export function usePurchaseRfqMutations() {
             axios.delete(`${PURCHASE_RFQ_ENDPOINT}/${ulid}`),
         onSuccess: async () => {
             toast.success(t('purchase_rfq.ui.toast.deleted'));
-            await invalidate();
+            await queryClient.invalidateQueries({
+                queryKey: [...PURCHASE_RFQ_QUERY_KEY, 'list'],
+            });
         },
         onError,
     });
