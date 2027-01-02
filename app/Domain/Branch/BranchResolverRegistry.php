@@ -22,6 +22,7 @@ use App\Models\ProductionOrder;
 use App\Models\ProjectTimesheet;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
+use App\Models\RecurringDocument;
 use App\Models\RecurringJournal;
 use App\Models\StockAdjustment;
 use App\Models\SupplierBill;
@@ -61,6 +62,7 @@ class BranchResolverRegistry
         StockAdjustment::class => BranchResolutionStrategy::Warehouse,
         SupplierReturn::class => BranchResolutionStrategy::Warehouse,
         PurchaseOrder::class => BranchResolutionStrategy::Warehouse,
+        RecurringDocument::class => BranchResolutionStrategy::Direct,
         RecurringJournal::class => BranchResolutionStrategy::None,
         PeriodClosing::class => BranchResolutionStrategy::None,
         AssetDepreciationRun::class => BranchResolutionStrategy::None,
