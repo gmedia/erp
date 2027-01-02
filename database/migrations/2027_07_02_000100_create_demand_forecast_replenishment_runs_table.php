@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('target_type', 20);
             $table->foreignId('purchase_request_id')->nullable()->constrained('purchase_requests')->restrictOnDelete();
             $table->foreignId('purchase_rfq_id')->nullable()->constrained('purchase_rfqs')->restrictOnDelete();
-            $table->string('idempotency_key', 191)->unique('df_replenishment_idempotency_key_unique');
+            $table->string('idempotency_key', 191);
             $table->unsignedInteger('item_count');
             $table->decimal('total_requested_qty', 18, 4);
             $table->json('forecast_params_json')->nullable();
@@ -28,6 +28,7 @@ return new class extends Migration
             $table->timestamp('executed_at');
             $table->timestamps();
 
+            $table->unique(['company_id', 'idempotency_key'], 'dfrr_company_idempotency_unique');
             $table->index(['company_id', 'branch_id', 'executed_at'], 'df_replenishment_company_branch_exec_idx');
             $table->index('target_type');
         });

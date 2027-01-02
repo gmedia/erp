@@ -149,6 +149,7 @@ class GenerateDemandForecastReplenishmentsCommand extends Command
 
         if ((bool) $this->option('dry-run')) {
             $existing = DemandForecastReplenishmentRun::query()
+                ->where('company_id', $companyId)
                 ->where('idempotency_key', $idempotencyKey)
                 ->first();
 

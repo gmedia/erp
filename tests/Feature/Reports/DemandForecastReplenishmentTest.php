@@ -282,9 +282,11 @@ test('creates a draft purchase rfq with invited suppliers and defaults product u
         ->and($rfq->suppliers()->where('status', PurchaseRfqSupplier::STATUS_INVITED)->count())->toBe(2);
 });
 
-test('idempotent replay returns the same run and draft without duplicates and rejects cross-company key reuse', function () {
+test('idempotent replay returns the same run and draft while isolating the key per company', function () {
     $company = dfrCompany();
     $setup = dfrSetup($company);
+    $branchA2 = Branch::factory()->create(['company_id' => $company->id]);
+    $setupA2 = dfrSetup($company, $branchA2);
     dfrActingUser($setup['branch'], [
         'stock_monitor',
         'purchase_request.create',
@@ -311,18 +313,50 @@ test('idempotent replay returns the same run and draft without duplicates and re
         ->assertStatus(409)
         ->assertJsonPath('error_code', 'demand_forecast.idempotency_key_conflict');
 
-    $otherCompany = Company::factory()->create(['is_default' => false]);
-    $otherSetup = dfrSetup($otherCompany);
-    dfrActingUser($otherSetup['branch'], ['stock_monitor', 'purchase_request.create']);
+    dfrActingUser($setupA2['branch'], ['stock_monitor', 'purchase_request.create']);
 
-    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($otherSetup, [
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($setupA2, [
         'idempotency_key' => $key,
     ]))
         ->assertStatus(409)
         ->assertJsonPath('error_code', 'demand_forecast.idempotency_key_conflict');
 
-    expect(PurchaseRequest::query()->where('company_id', $otherCompany->id)->count())->toBe(0)
-        ->and(DemandForecastReplenishmentRun::query()->where('company_id', $otherCompany->id)->count())->toBe(0);
+    $otherCompany = Company::factory()->create(['is_default' => false]);
+    $otherSetup = dfrSetup($otherCompany);
+    dfrActingUser($otherSetup['branch'], ['stock_monitor', 'purchase_request.create']);
+
+    $second = postJson('/api/reports/demand-forecast/replenishments', dfrPayload($otherSetup, [
+        'idempotency_key' => $key,
+    ]))
+        ->assertCreated()
+        ->assertJsonPath('data.idempotent_replay', false)
+        ->assertJsonPath('data.target_type', 'purchase_request')
+        ->assertJsonPath('data.document.type', 'purchase_request')
+        ->assertJsonPath('data.document.status', 'draft');
+
+    expect($second->json('data.document.ulid'))->not->toBe($first->json('data.document.ulid'));
+
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($otherSetup, [
+        'idempotency_key' => $key,
+    ]))
+        ->assertOk()
+        ->assertJsonPath('data.idempotent_replay', true)
+        ->assertJsonPath('data.ulid', $second->json('data.ulid'))
+        ->assertJsonPath('data.document.ulid', $second->json('data.document.ulid'));
+
+    $runs = DemandForecastReplenishmentRun::query()
+        ->where('idempotency_key', $key)
+        ->get()
+        ->keyBy('company_id');
+
+    expect($runs)->toHaveCount(2)
+        ->and($runs->keys()->sort()->values()->all())
+        ->toBe(collect([$company->id, $otherCompany->id])->sort()->values()->all())
+        ->and($runs[$company->id]->purchase_request_id)
+        ->toBe(PurchaseRequest::query()->where('company_id', $company->id)->firstOrFail()->id)
+        ->and($runs[$otherCompany->id]->purchase_request_id)
+        ->toBe(PurchaseRequest::query()->where('company_id', $otherCompany->id)->firstOrFail()->id)
+        ->and(PurchaseRequest::query()->count())->toBe(2);
 });
 
 test('enforces forecast view permission and target create permission', function () {
@@ -606,4 +640,66 @@ test('opt-in command supports dry run real run and idempotent second run', funct
     );
 
     expect($scheduled)->toBeFalse();
+});
+
+test('another company cannot pre-squat the deterministic cli daily key', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    dfrSeedForecast($setup);
+
+    $cliKey = sprintf(
+        'demand-forecast:%d:%d:purchase_request:all:30:0.0100:%s',
+        $company->id,
+        $setup['branch']->id,
+        Carbon::today()->toDateString(),
+    );
+
+    $otherCompany = Company::factory()->create(['is_default' => false]);
+    $otherSetup = dfrSetup($otherCompany);
+    dfrActingUser($otherSetup['branch'], ['stock_monitor', 'purchase_request.create']);
+
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($otherSetup, [
+        'idempotency_key' => $cliKey,
+    ]))->assertCreated();
+
+    expect(DemandForecastReplenishmentRun::query()
+        ->where('company_id', $otherCompany->id)
+        ->where('idempotency_key', $cliKey)
+        ->count())->toBe(1);
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--dry-run' => true,
+    ])
+        ->expectsOutputToContain('would create')
+        ->assertSuccessful();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+    ])->assertSuccessful();
+
+    $runs = DemandForecastReplenishmentRun::query()
+        ->where('idempotency_key', $cliKey)
+        ->get()
+        ->keyBy('company_id');
+
+    expect($runs)->toHaveCount(2)
+        ->and($runs[$company->id]->purchase_request_id)
+        ->toBe(PurchaseRequest::query()->where('company_id', $company->id)->firstOrFail()->id)
+        ->and($runs[$otherCompany->id]->purchase_request_id)
+        ->toBe(PurchaseRequest::query()->where('company_id', $otherCompany->id)->firstOrFail()->id);
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+    ])->assertSuccessful();
+
+    expect(DemandForecastReplenishmentRun::query()->where('idempotency_key', $cliKey)->count())->toBe(2)
+        ->and(PurchaseRequest::query()->where('company_id', $company->id)->count())->toBe(1)
+        ->and(PurchaseRequest::query()->where('company_id', $otherCompany->id)->count())->toBe(1);
 });

@@ -31,7 +31,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Opt-in demand forecast replenishment (#2355): creates strictly draft PurchaseRequest or
  * PurchaseRfq documents from selected forecast suggestions, guarded by company/branch
- * isolation and an idempotency key stored on the run record.
+ * isolation and a company-scoped idempotency key stored on the run record.
  */
 class CreateDraftReplenishmentFromForecastAction
 {
@@ -61,6 +61,7 @@ class CreateDraftReplenishmentFromForecastAction
         $this->assertActorBranchScope($actor, $companyId, $branchId);
 
         $existing = DemandForecastReplenishmentRun::query()
+            ->where('company_id', $companyId)
             ->where('idempotency_key', $idempotencyKey)
             ->first();
 
@@ -82,6 +83,7 @@ class CreateDraftReplenishmentFromForecastAction
                 $actor,
             ): array {
                 $lockedExisting = DemandForecastReplenishmentRun::query()
+                    ->where('company_id', $companyId)
                     ->where('idempotency_key', $idempotencyKey)
                     ->lockForUpdate()
                     ->first();
@@ -121,6 +123,7 @@ class CreateDraftReplenishmentFromForecastAction
             }, 'concurrency.conflict');
         } catch (UniqueConstraintViolationException $exception) {
             $existing = DemandForecastReplenishmentRun::query()
+                ->where('company_id', $companyId)
                 ->where('idempotency_key', $idempotencyKey)
                 ->first();
 
