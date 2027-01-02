@@ -202,6 +202,7 @@ export function CreateBlanketAgreementDialog({
                                     url="/api/suppliers"
                                     value={supplierId}
                                     onValueChange={setSupplierId}
+                                    label={ui(t, 'create.supplier')}
                                     placeholder={ui(
                                         t,
                                         'create.supplier_placeholder',
@@ -214,6 +215,7 @@ export function CreateBlanketAgreementDialog({
                                     url="/api/branches"
                                     value={branchId}
                                     onValueChange={setBranchId}
+                                    label={ui(t, 'create.branch')}
                                     placeholder={ui(
                                         t,
                                         'create.branch_placeholder',
@@ -418,6 +420,7 @@ export function CreateBlanketAgreementDialog({
                                                         ? `${product.code} - ${product.name}`
                                                         : product.name
                                                 }
+                                                label={ui(t, 'create.product')}
                                                 placeholder={ui(
                                                     t,
                                                     'create.product_placeholder',
@@ -437,6 +440,7 @@ export function CreateBlanketAgreementDialog({
                                                     })
                                                 }
                                                 labelFn={(unit) => unit.name}
+                                                label={ui(t, 'create.unit')}
                                                 placeholder={ui(
                                                     t,
                                                     'create.unit_placeholder',
