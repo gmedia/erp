@@ -266,7 +266,7 @@ trait ValidatesSalesPromotionPayload
 
                 if (! $exists) {
                     $field = "items.{$row['index']}.{$row['key']}";
-                    $validator->errors()->add($field, __('validation.exists', [
+                    $validator->errors()->add($field, __('sales_promotions.validation.exists', [
                         'attribute' => str_replace('_', ' ', $field),
                     ]));
                 }

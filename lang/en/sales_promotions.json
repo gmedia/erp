@@ -202,5 +202,6 @@
     "sales_promotions.validation.target_invalid": "The selected target is invalid.",
     "sales_promotions.validation.target_required": "Add at least one matching target.",
     "sales_promotions.validation.item_invalid": "Each item must be a valid object.",
-    "sales_promotions.validation.item_subtotal_required": "Each item needs a subtotal or quantity and unit price."
+    "sales_promotions.validation.item_subtotal_required": "Each item needs a subtotal or quantity and unit price.",
+    "sales_promotions.validation.exists": "The selected :attribute is invalid."
 }
