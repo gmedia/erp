@@ -2,9 +2,9 @@
 
 namespace App\Actions\SalesOrders;
 
+use App\Actions\CustomerInvoices\SyncCustomerInvoiceTaxLinesAction;
 use App\Actions\SalesOrders\Concerns\CreatesSalesOrderDraftInvoice;
 use App\Actions\SalesOrders\Concerns\ResolvesSalesOrderBilledStatus;
-use App\Actions\Tax\SyncDocumentTaxLinesAction;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceItem;
 use App\Models\DeliveryOrder;
@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  *   - Stok: menagih qty TERKIRIM (surat jalan `dispatched`/`delivered`) yang belum ditagih. Sisa tagih
  *     per baris = batas tagih (terkirim dikurangi retur, lihat ResolvesSalesOrderBillableQuantity) dikurangi
  *     `billed_quantity`. Kunci baris SO mencegah penagihan ganda. Baris faktur menautkan `delivery_order_item_id`,
- *     dan pajak dihitung lewat SyncDocumentTaxLinesAction.
+ *     dan pajak dihitung lewat SyncCustomerInvoiceTaxLinesAction (termasuk snapshot aturan pajak baris).
  */
 class GenerateInvoiceFromSalesOrderAction
 {
@@ -50,7 +50,7 @@ class GenerateInvoiceFromSalesOrderAction
 
     public function __construct(
         private readonly BillSalesOrderServiceItemsAction $billService,
-        private readonly SyncDocumentTaxLinesAction $syncTaxLines,
+        private readonly SyncCustomerInvoiceTaxLinesAction $syncTaxLines,
     ) {}
 
     /**
@@ -191,6 +191,7 @@ class GenerateInvoiceFromSalesOrderAction
                     'unit_price' => (string) $item->unit_price,
                     'discount_percent' => (string) $item->discount_percent,
                     'tax_percent' => (string) $item->tax_percent,
+                    'tax_rule_id' => $item->tax_rule_id,
                     'line_total' => bcadd($lineSubtotal, $lineTax, self::MONEY_SCALE),
                 ]);
 
@@ -215,9 +216,10 @@ class GenerateInvoiceFromSalesOrderAction
             ])->save();
 
             $taxGroupId = $order->items()->whereNotNull('tax_group_id')->value('tax_group_id');
+            $hasExplicitTaxRule = $order->items()->whereNotNull('tax_rule_id')->exists();
 
-            if ($taxGroupId !== null) {
-                $this->syncTaxLines->execute($invoice, (int) $taxGroupId, $invoice->invoice_date->toDateString());
+            if ($taxGroupId !== null || $hasExplicitTaxRule) {
+                $this->syncTaxLines->execute($invoice, $taxGroupId !== null ? (int) $taxGroupId : null);
             }
 
             $newBilled = bcadd((string) $order->billed_amount, (string) $invoice->refresh()->grand_total, self::MONEY_SCALE);
