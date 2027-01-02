@@ -9,10 +9,12 @@ use App\Models\SupplierReturnItem;
 use App\Support\Accounting\BcMath;
 
 /**
- * DPP dan PPN barang yang diretur ke pemasok, dihitung dari baris tagihannya (#1948, #2252).
+ * DPP dan PPN barang yang diretur ke pemasok, dihitung dari baris tagihannya (#1948, #2252, #2312).
  *
  * Satu sumber untuk pembuatan nota retur pembelian dan berkas ekspor Retur PM, supaya keduanya selalu sama.
  * Jumlah di tagihan, penerimaan barang, dan retur sama-sama memakai satuan dokumen, jadi tidak ada konversi satuan.
+ * Baris dengan snapshot aturan pajak memakai `dpp_multiplier_snapshot` dan `tax_percent` dari tagihan;
+ * baris lama tanpa snapshot tetap memakai konversi `vat_rate_conversion` templat Retur PM.
  *
  * @phpstan-type ReturnAmounts array{unit_price: string, discount: string, tax_base: string, other_tax_base: string, uses_other_tax_base: bool, vat: string}
  */
@@ -20,7 +22,13 @@ class PurchaseReturnTaxCalculator
 {
     public function isTaxed(SupplierBillItem $item): bool
     {
-        return bccomp((string) $item->tax_percent, '0', 2) === 1;
+        if (bccomp((string) $item->tax_percent, '0', 2) === 1) {
+            return true;
+        }
+
+        return $item->tax_rule_id !== null
+            && $item->tax_amount !== null
+            && bccomp((string) $item->tax_amount, '0', 2) === 1;
     }
 
     /**
@@ -76,11 +84,19 @@ class PurchaseReturnTaxCalculator
         $discount = $this->percentOf($gross, (string) $item->discount_percent);
         $taxBase = bcsub($gross, $discount, 2);
 
-        $usesOtherTaxBase = $conversion !== []
-            && bccomp((string) $item->tax_percent, (string) $conversion['from_rate'], 2) === 0;
-        $otherTaxBase = $usesOtherTaxBase
-            ? bcdiv(bcmul($taxBase, (string) $conversion['dpp_numerator'], 4), (string) $conversion['dpp_denominator'], 8)
-            : $taxBase;
+        if ($item->dpp_multiplier_snapshot !== null) {
+            $multiplier = (string) $item->dpp_multiplier_snapshot;
+            $usesOtherTaxBase = bccomp($multiplier, '1', 8) !== 0;
+            $otherTaxBase = BcMath::round(bcmul($taxBase, $multiplier, 8), 2);
+            $vat = $this->percentOf($otherTaxBase, (string) $item->tax_percent);
+        } else {
+            $usesOtherTaxBase = $conversion !== []
+                && bccomp((string) $item->tax_percent, (string) $conversion['from_rate'], 2) === 0;
+            $otherTaxBase = $usesOtherTaxBase
+                ? bcdiv(bcmul($taxBase, (string) $conversion['dpp_numerator'], 4), (string) $conversion['dpp_denominator'], 8)
+                : $taxBase;
+            $vat = $this->percentOf($taxBase, (string) $item->tax_percent);
+        }
 
         return [
             'unit_price' => $unitPrice,
@@ -88,7 +104,7 @@ class PurchaseReturnTaxCalculator
             'tax_base' => $taxBase,
             'other_tax_base' => BcMath::round($otherTaxBase, 2),
             'uses_other_tax_base' => $usesOtherTaxBase,
-            'vat' => $this->percentOf($taxBase, (string) $item->tax_percent),
+            'vat' => $vat,
         ];
     }
 
