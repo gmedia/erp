@@ -3,6 +3,7 @@
 namespace App\Services\Budget;
 
 use App\Exceptions\ApiErrorException;
+use App\Models\Budget;
 use App\Models\BudgetLine;
 use App\Models\Company;
 use App\Models\PurchaseOrder;
@@ -261,6 +262,130 @@ class BudgetCommitmentChecker
             'exceeded' => $warnings !== [],
             'warnings' => $warnings,
             'summary' => $summary,
+        ];
+    }
+
+    /**
+     * Per-line and total utilization for one budget, reusing the same actual/commitment queries as check().
+     * Used by threshold alerts (#2357); account-level commitments are not attributed per line because PR/PO
+     * items do not store account_id, matching check().
+     *
+     * @return array{
+     *     lines: list<array{
+     *         budget_line_id: int,
+     *         account_id: int,
+     *         account_type: string,
+     *         period_start: string,
+     *         period_end: string,
+     *         budget_amount: string,
+     *         actual_amount: string,
+     *         committed_amount: string,
+     *         utilization_percent: string,
+     *     }>,
+     *     total: array{
+     *         budget_amount: string,
+     *         actual_amount: string,
+     *         committed_amount: string,
+     *         utilization_percent: string,
+     *     },
+     * }
+     */
+    public function evaluateBudget(Budget $budget): array
+    {
+        $companyId = (int) $budget->company_id;
+        $rows = DB::table('budget_lines')
+            ->join('accounts', 'accounts.id', '=', 'budget_lines.account_id')
+            ->where('budget_lines.budget_id', $budget->id)
+            ->orderBy('budget_lines.id')
+            ->get([
+                'budget_lines.id',
+                'budget_lines.account_id',
+                'accounts.type as account_type',
+                'budget_lines.period_start',
+                'budget_lines.period_end',
+                'budget_lines.allocated_amount',
+            ]);
+
+        $lineObjects = $rows->map(static function (object $row) use ($budget): stdClass {
+            $line = new stdClass;
+            $line->id = (int) $row->id;
+            $line->fiscal_year_id = (int) $budget->fiscal_year_id;
+            $line->account_id = (int) $row->account_id;
+            $line->account_type = (string) $row->account_type;
+            $line->period_start = Carbon::parse((string) $row->period_start)->format('Y-m-d');
+            $line->period_end = Carbon::parse((string) $row->period_end)->format('Y-m-d');
+            $line->allocated_amount = $row->allocated_amount;
+
+            return $line;
+        })->values();
+
+        if ($lineObjects->isEmpty()) {
+            return [
+                'lines' => [],
+                'total' => [
+                    'budget_amount' => '0.00',
+                    'actual_amount' => '0.00',
+                    'committed_amount' => '0.00',
+                    'utilization_percent' => '0.00',
+                ],
+            ];
+        }
+
+        $totalActualRaw = $this->computeActualSpent($companyId, $lineObjects);
+        $windowStart = (string) $lineObjects->first()->period_start;
+        $windowEnd = (string) $lineObjects->first()->period_end;
+
+        foreach ($lineObjects as $lineObject) {
+            if ((string) $lineObject->period_start < $windowStart) {
+                $windowStart = (string) $lineObject->period_start;
+            }
+
+            if ((string) $lineObject->period_end > $windowEnd) {
+                $windowEnd = (string) $lineObject->period_end;
+            }
+        }
+
+        $totalCommittedRaw = $this->computeOpenCommitments(
+            companyId: $companyId,
+            windowStart: $windowStart,
+            windowEnd: $windowEnd,
+            excludePurchaseRequestId: null,
+            excludePurchaseOrderId: null,
+            candidatePrQtyMap: [],
+        );
+
+        $totalBudgetRaw = $this->zero();
+        $lines = [];
+
+        foreach ($lineObjects as $lineObject) {
+            $budgetRaw = $this->normalizeDecimal($lineObject->allocated_amount);
+            $actualRaw = $this->computeActualSpent($companyId, collect([$lineObject]));
+            $totalBudgetRaw = bcadd($totalBudgetRaw, $budgetRaw, self::SCALE);
+
+            $lines[] = [
+                'budget_line_id' => (int) $lineObject->id,
+                'account_id' => (int) $lineObject->account_id,
+                'account_type' => (string) $lineObject->account_type,
+                'period_start' => (string) $lineObject->period_start,
+                'period_end' => (string) $lineObject->period_end,
+                'budget_amount' => $this->round2($budgetRaw),
+                'actual_amount' => $this->round2($actualRaw),
+                'committed_amount' => '0.00',
+                'utilization_percent' => $this->utilizationPercent($actualRaw, $budgetRaw),
+            ];
+        }
+
+        return [
+            'lines' => $lines,
+            'total' => [
+                'budget_amount' => $this->round2($totalBudgetRaw),
+                'actual_amount' => $this->round2($totalActualRaw),
+                'committed_amount' => $this->round2($totalCommittedRaw),
+                'utilization_percent' => $this->utilizationPercent(
+                    bcadd($totalActualRaw, $totalCommittedRaw, self::SCALE),
+                    $totalBudgetRaw,
+                ),
+            ],
         ];
     }
 
@@ -1008,5 +1133,16 @@ class BudgetCommitmentChecker
         $rounded = bcadd($abs, '0.005', 2);
 
         return ($negative && bccomp($rounded, '0.00', 2) !== 0 ? '-' : '') . $rounded;
+    }
+
+    private function utilizationPercent(string $utilized, string $budget): string
+    {
+        if (bccomp($budget, '0', self::SCALE) <= 0) {
+            return '0.00';
+        }
+
+        $percent = bcmul(bcdiv($utilized, $budget, 8), '100', 8);
+
+        return $this->round2($percent);
     }
 }

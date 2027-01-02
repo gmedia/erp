@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\Company\CompanyQueryScope;
 use Database\Factories\BudgetLineFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Budget $budget
- * @property-read Account $account
+ * @property-read Account|null $account
  *
  * @method static \Database\Factories\BudgetLineFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|BudgetLine newModelQuery()
@@ -62,5 +64,17 @@ class BudgetLine extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * Batas perusahaan untuk baris anggaran (mengikuti perusahaan anggarannya).
+     *
+     * @param  Builder<BudgetLine>  $query
+     */
+    public function scopeForCompany(Builder $query, int $companyId): void
+    {
+        $query->whereHas('budget', static function (Builder $budget) use ($companyId): void {
+            CompanyQueryScope::apply($budget, $companyId);
+        });
     }
 }

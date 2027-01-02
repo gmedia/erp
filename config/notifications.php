@@ -53,6 +53,10 @@ return [
             'label' => 'Preventive asset maintenance scheduled',
             'channels' => ['database'],
         ],
+        'budget.threshold_alert' => [
+            'label' => 'Budget threshold alert',
+            'channels' => ['database'],
+        ],
     ],
 
     'push' => [
