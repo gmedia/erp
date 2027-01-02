@@ -9,7 +9,9 @@ use App\Exceptions\ApiErrorException;
 use App\Models\PortalAccount;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketComment;
+use App\Models\SupportTicketEscalation;
 use App\Models\User;
+use App\Services\SupportTickets\SupportTicketAutoAssigner;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +26,7 @@ final class SupportTicketAction
 
     public function __construct(
         private readonly GenerateDefaultDocumentNumberAction $numbers,
+        private readonly SupportTicketAutoAssigner $autoAssigner,
     ) {}
 
     /**
@@ -38,8 +41,21 @@ final class SupportTicketAction
     ): SupportTicket {
         return TransactionRetrier::run(function () use ($data, $companyId, $branchId, $staffActor, $portalAccount): SupportTicket {
             $now = now();
+            $category = (string) ($data['category'] ?? SupportTicket::CATEGORY_GENERAL);
             $priority = (string) ($data['priority'] ?? SupportTicket::PRIORITY_NORMAL);
             $deadlines = SupportTicket::computeSlaDeadlines($priority, $now);
+
+            $assignedToUserId = $data['assigned_to_user_id'] ?? null;
+            $assignmentRuleId = null;
+
+            if ($assignedToUserId === null) {
+                $rule = $this->autoAssigner->resolveRule($companyId, $branchId, $category, $priority);
+
+                if ($rule !== null) {
+                    $assignedToUserId = $rule->assignee_id;
+                    $assignmentRuleId = $rule->id;
+                }
+            }
 
             $ticketNumber = $this->numbers->execute(
                 documentType: self::DOCUMENT_TYPE,
@@ -58,12 +74,13 @@ final class SupportTicketAction
                 'customer_id' => $data['customer_id'] ?? null,
                 'customer_invoice_id' => $data['customer_invoice_id'] ?? null,
                 'sales_order_id' => $data['sales_order_id'] ?? null,
-                'assigned_to_user_id' => $data['assigned_to_user_id'] ?? null,
+                'assigned_to_user_id' => $assignedToUserId,
+                'assignment_rule_id' => $assignmentRuleId,
                 'created_by_user_id' => $staffActor?->id,
                 'portal_account_id' => $portalAccount?->id,
                 'subject' => $data['subject'],
                 'description' => $data['description'],
-                'category' => $data['category'] ?? SupportTicket::CATEGORY_GENERAL,
+                'category' => $category,
                 'priority' => $priority,
                 'status' => SupportTicket::STATUS_OPEN,
                 'first_response_due_at' => $deadlines['first_response_due_at'],
@@ -118,6 +135,14 @@ final class SupportTicketAction
                     422,
                     'support_ticket.only_open_deletable',
                     'support_ticket.error.only_open_deletable',
+                );
+            }
+
+            if (SupportTicketEscalation::query()->where('support_ticket_id', $locked->id)->exists()) {
+                throw ApiErrorException::translated(
+                    422,
+                    'support_ticket.has_escalations',
+                    'support_ticket.error.has_escalations',
                 );
             }
 

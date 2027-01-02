@@ -8,9 +8,10 @@ import {
 } from '@/components/common/filters';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
-import { useFinanceList } from '@/components/finance/useFinanceList';
 import { supportTicketColumns } from '@/components/support-tickets/SupportTicketColumns';
+import { SupportTicketEscalationsPanel } from '@/components/support-tickets/SupportTicketEscalationsPanel';
 import { SupportTicketFormDialog } from '@/components/support-tickets/SupportTicketFormDialog';
+import { SupportTicketRoutingRulesPanel } from '@/components/support-tickets/SupportTicketRoutingRulesPanel';
 import {
     SUPPORT_TICKETS_ENDPOINT,
     SUPPORT_TICKETS_QUERY_KEY,
@@ -20,8 +21,10 @@ import {
     TICKET_STATUSES,
     type SupportTicket,
 } from '@/components/support-tickets/types';
+import { useSupportTicketList } from '@/components/support-tickets/useSupportTicketList';
 import { useSupportTicketMutations } from '@/components/support-tickets/useSupportTickets';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
@@ -84,12 +87,11 @@ export default function SupportTicketsPage() {
     const navigate = useNavigate();
     const [formOpen, setFormOpen] = useState(false);
     const { create } = useSupportTicketMutations();
-    const { table, query, filters, pagination, rows, applyFilters, reset } =
-        useFinanceList<SupportTicket>({
-            endpoint: SUPPORT_TICKETS_ENDPOINT,
-            queryKey: SUPPORT_TICKETS_QUERY_KEY,
-            params: LIST_PARAMS,
-        });
+    const { query, tableProps } = useSupportTicketList<SupportTicket>({
+        endpoint: SUPPORT_TICKETS_ENDPOINT,
+        queryKey: SUPPORT_TICKETS_QUERY_KEY,
+        params: LIST_PARAMS,
+    });
 
     return (
         <>
@@ -109,47 +111,67 @@ export default function SupportTicketsPage() {
                         title={t('support_tickets.title')}
                         description={t('support_tickets.page_description')}
                     />
-                    {query.isError ? (
-                        <PageBanner
-                            tone="destructive"
-                            title={t('support_tickets.load_error')}
-                        />
-                    ) : null}
-                    <DataTable<SupportTicket>
-                        columns={supportTicketColumns}
-                        data={rows}
-                        pagination={pagination}
-                        onPageChange={table.setPage}
-                        onPageSizeChange={table.onPageSizeChange}
-                        onSearchChange={table.onSearchChange}
-                        isLoading={query.isLoading}
-                        filterValue={table.search}
-                        filters={filters}
-                        onFilterChange={applyFilters}
-                        onResetFilters={reset}
-                        filterFields={FILTER_FIELDS}
-                        searchPlaceholder={t(
-                            'support_tickets.search_placeholder',
-                        )}
-                        onAdd={
-                            can('support_ticket.create')
-                                ? () => setFormOpen(true)
-                                : undefined
-                        }
-                        emptyState={t('support_tickets.empty')}
-                        getExtraActionItems={(ticket) => [
-                            <DropdownMenuItem
-                                key="view"
-                                onClick={() =>
-                                    void navigate(
-                                        `/support-tickets/${ticket.ulid}`,
-                                    )
+                    <Tabs defaultValue="tickets" className="gap-3">
+                        <TabsList>
+                            <TabsTrigger value="tickets">
+                                {t('support_tickets.tab.tickets')}
+                            </TabsTrigger>
+                            {can('support_ticket.manage_routing') ? (
+                                <TabsTrigger value="routing">
+                                    {t('support_tickets.tab.routing')}
+                                </TabsTrigger>
+                            ) : null}
+                            {can('support_ticket.view_escalations') ? (
+                                <TabsTrigger value="escalations">
+                                    {t('support_tickets.tab.escalations')}
+                                </TabsTrigger>
+                            ) : null}
+                        </TabsList>
+                        <TabsContent value="tickets">
+                            {query.isError ? (
+                                <PageBanner
+                                    tone="destructive"
+                                    title={t('support_tickets.load_error')}
+                                />
+                            ) : null}
+                            <DataTable<SupportTicket>
+                                columns={supportTicketColumns}
+                                {...tableProps}
+                                filterFields={FILTER_FIELDS}
+                                searchPlaceholder={t(
+                                    'support_tickets.search_placeholder',
+                                )}
+                                onAdd={
+                                    can('support_ticket.create')
+                                        ? () => setFormOpen(true)
+                                        : undefined
                                 }
-                            >
-                                {t('support_tickets.action.view')}
-                            </DropdownMenuItem>,
-                        ]}
-                    />
+                                emptyState={t('support_tickets.empty')}
+                                getExtraActionItems={(ticket) => [
+                                    <DropdownMenuItem
+                                        key="view"
+                                        onClick={() =>
+                                            void navigate(
+                                                `/support-tickets/${ticket.ulid}`,
+                                            )
+                                        }
+                                    >
+                                        {t('support_tickets.action.view')}
+                                    </DropdownMenuItem>,
+                                ]}
+                            />
+                        </TabsContent>
+                        {can('support_ticket.manage_routing') ? (
+                            <TabsContent value="routing">
+                                <SupportTicketRoutingRulesPanel />
+                            </TabsContent>
+                        ) : null}
+                        {can('support_ticket.view_escalations') ? (
+                            <TabsContent value="escalations">
+                                <SupportTicketEscalationsPanel />
+                            </TabsContent>
+                        ) : null}
+                    </Tabs>
                 </div>
             </AppLayout>
 

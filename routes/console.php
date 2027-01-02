@@ -12,6 +12,7 @@ use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CheckBudgetThresholdsCommand;
 use App\Console\Commands\CleanupSocialLoginTickets;
+use App\Console\Commands\EscalateSupportTicketSlaCommand;
 use App\Console\Commands\FillSalesBackordersCommand;
 use App\Console\Commands\GenerateScheduledAssetMaintenancesCommand;
 use App\Console\Commands\PruneApiKeyUsageLogsCommand;
@@ -282,6 +283,12 @@ Schedule::command(GenerateScheduledAssetMaintenancesCommand::class)
     ->dailyAt('06:00')
     ->withoutOverlapping()
     ->name('generate-scheduled-asset-maintenances');
+
+// Eskalasi SLA tiket dukungan (#2361): ambang 80% dan pelanggaran, idempoten lewat idempotency_key.
+Schedule::command(EscalateSupportTicketSlaCommand::class)
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->name('support-tickets-escalate-sla');
 
 Artisan::command('approvals:repair-missing-steps {--dry-run : Audit only without writing data}', function () {
     $report = app(RepairMissingApprovalStepsAction::class)->execute(

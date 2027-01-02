@@ -3,8 +3,6 @@
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import {
     FinanceField,
-    FinanceFormDialog,
-    FinanceFormError,
     FinanceTextareaField,
 } from '@/components/finance/FinanceFormDialog';
 import { Input } from '@/components/ui/input';
@@ -16,13 +14,13 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useTranslation } from '@/contexts/i18n-context';
-import { mapFirstValidationErrors, parseApiError } from '@/utils/errorHandling';
-import { useState } from 'react';
+import { SupportTicketFormShell } from './SupportTicketFormShell';
 import {
     TICKET_CATEGORIES,
     TICKET_PRIORITIES,
     type SupportTicket,
 } from './types';
+import { useSupportTicketForm } from './useSupportTicketForm';
 
 interface CustomerOption {
     id: number;
@@ -69,92 +67,57 @@ export function SupportTicketFormDialog({
     const { t } = useTranslation();
     const isEdit = ticket !== undefined;
 
-    const [values, setValues] = useState<FormState>(() => ({
-        subject: ticket?.subject ?? '',
-        description: ticket?.description ?? '',
-        category: ticket?.category ?? 'general',
-        priority: ticket?.priority ?? 'normal',
-        customer_id: ticket?.customer_id ? String(ticket.customer_id) : '',
-        customer_invoice_id: ticket?.customer_invoice_id
-            ? String(ticket.customer_invoice_id)
-            : '',
-        sales_order_id: ticket?.sales_order_id
-            ? String(ticket.sales_order_id)
-            : '',
-        assigned_to_user_id: ticket?.assigned_to_user_id
-            ? String(ticket.assigned_to_user_id)
-            : '',
-    }));
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const [formError, setFormError] = useState<string | null>(null);
-
-    const setField = <K extends keyof FormState>(
-        key: K,
-        value: FormState[K],
-    ) => {
-        setValues((prev) => ({ ...prev, [key]: value }));
-        setErrors((prev) => {
-            if (!prev[key]) return prev;
-            const next = { ...prev };
-            delete next[key];
-            return next;
+    const { values, setField, errors, formError, handleSubmit, noneOption } =
+        useSupportTicketForm<FormState>({
+            initialValues: () => ({
+                subject: ticket?.subject ?? '',
+                description: ticket?.description ?? '',
+                category: ticket?.category ?? 'general',
+                priority: ticket?.priority ?? 'normal',
+                customer_id: ticket?.customer_id
+                    ? String(ticket.customer_id)
+                    : '',
+                customer_invoice_id: ticket?.customer_invoice_id
+                    ? String(ticket.customer_invoice_id)
+                    : '',
+                sales_order_id: ticket?.sales_order_id
+                    ? String(ticket.sales_order_id)
+                    : '',
+                assigned_to_user_id: ticket?.assigned_to_user_id
+                    ? String(ticket.assigned_to_user_id)
+                    : '',
+            }),
+            buildPayload: (values) => ({
+                subject: values.subject.trim(),
+                description: values.description.trim(),
+                category: values.category,
+                priority: values.priority,
+                customer_id: values.customer_id
+                    ? Number(values.customer_id)
+                    : null,
+                customer_invoice_id: values.customer_invoice_id
+                    ? Number(values.customer_invoice_id)
+                    : null,
+                sales_order_id: values.sales_order_id
+                    ? Number(values.sales_order_id)
+                    : null,
+                assigned_to_user_id: values.assigned_to_user_id
+                    ? Number(values.assigned_to_user_id)
+                    : null,
+            }),
+            onSubmit,
+            onClose,
         });
-    };
-
-    const handleSubmit = async () => {
-        setFormError(null);
-        setErrors({});
-
-        const payload: Record<string, unknown> = {
-            subject: values.subject.trim(),
-            description: values.description.trim(),
-            category: values.category,
-            priority: values.priority,
-            customer_id: values.customer_id ? Number(values.customer_id) : null,
-            customer_invoice_id: values.customer_invoice_id
-                ? Number(values.customer_invoice_id)
-                : null,
-            sales_order_id: values.sales_order_id
-                ? Number(values.sales_order_id)
-                : null,
-            assigned_to_user_id: values.assigned_to_user_id
-                ? Number(values.assigned_to_user_id)
-                : null,
-        };
-
-        try {
-            await onSubmit(payload);
-            onClose();
-        } catch (error) {
-            const parsed = parseApiError(error);
-            setErrors(mapFirstValidationErrors(error));
-            setFormError(parsed.message || t('support_tickets.toast.failed'));
-        }
-    };
-
-    const noneOption = {
-        value: '',
-        label: t('support_tickets.form.none_option'),
-    };
 
     return (
-        <FinanceFormDialog
-            title={
-                isEdit
-                    ? t('support_tickets.form.edit_title')
-                    : t('support_tickets.form.create_title')
-            }
-            description={
-                isEdit
-                    ? t('support_tickets.form.edit_description')
-                    : t('support_tickets.form.create_description')
-            }
+        <SupportTicketFormShell
+            isEdit={isEdit}
             isSaving={isSaving}
             onClose={onClose}
             onSubmit={handleSubmit}
+            formError={formError}
+            keyPrefix="support_tickets.form"
         >
-            <FinanceFormError message={formError} />
-
             <FinanceField
                 label={t('support_tickets.form.subject')}
                 htmlFor="ticket-subject"
@@ -315,6 +278,6 @@ export function SupportTicketFormDialog({
                 placeholder={t('support_tickets.form.description_placeholder')}
                 error={errors.description}
             />
-        </FinanceFormDialog>
+        </SupportTicketFormShell>
     );
 }
