@@ -39,7 +39,7 @@ export interface AccountRef {
     name: string;
 }
 
-export interface PurchaseTaxRuleSummary {
+export interface TaxRuleSummary {
     id: number;
     code: string;
     name: string;
@@ -49,6 +49,8 @@ export interface PurchaseTaxRuleSummary {
     is_inclusive: boolean;
     is_creditable: boolean;
 }
+
+export type PurchaseTaxRuleSummary = TaxRuleSummary;
 
 export interface TaxRule extends BaseEntity {
     ulid: string;

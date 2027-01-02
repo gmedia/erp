@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Tax\QuotePurchaseNotaReturAction;
 use App\Actions\Tax\SyncDocumentTaxLinesAction;
 use App\Models\Account;
 use App\Models\Branch;
@@ -7,6 +8,7 @@ use App\Models\Company;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Models\FiscalYear;
+use App\Models\GoodsReceiptItem;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\PeriodClosing;
@@ -15,10 +17,13 @@ use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\SupplierReturn;
+use App\Models\SupplierReturnItem;
+use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\Unit;
 use App\Models\Warehouse;
+use App\Services\Tax\PurchaseReturnTaxCalculator;
 use App\Support\ExportStorage;
 use Database\Seeders\CoretaxExportTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,7 +43,7 @@ uses(RefreshDatabase::class)->group('tax-invoices');
 const PNR_PERMISSIONS = [
     'purchase_order', 'purchase_order.create',
     'goods_receipt', 'goods_receipt.create',
-    'supplier_bill', 'supplier_bill.create', 'supplier_bill.edit',
+    'supplier_bill', 'supplier_bill.create', 'supplier_bill.edit', 'supplier_bill.delete',
     'supplier_return', 'supplier_return.create', 'supplier_return.edit',
     'tax_report', 'tax_report.create', 'tax_report.edit', 'tax_report.delete',
     'coretax_export', 'coretax_export.create',
@@ -79,6 +84,7 @@ function pnrPurchase(
     array $invoice = [],
     ?Product $product = null,
     ?Unit $unit = null,
+    ?TaxRule $snapshotRule = null,
 ): array {
     $test = test();
     $product ??= Product::factory()->create(['type' => 'finished_good']);
@@ -105,6 +111,16 @@ function pnrPurchase(
         ]],
     ])->assertCreated()->json('data');
 
+    $billItem = [
+        'goods_receipt_item_id' => $receipt['items'][0]['id'], 'purchase_order_item_id' => $order->items()->firstOrFail()->id,
+        'product_id' => $product->id, 'account_id' => $test->variance->id,
+        'description' => 'Kertas A4 80 gram', 'quantity' => $billed ?? $received, 'unit_price' => $price, 'tax_percent' => 11,
+    ];
+
+    if ($snapshotRule instanceof TaxRule) {
+        $billItem['tax_rule_id'] = $snapshotRule->id;
+    }
+
     $bill = SupplierBill::query()->findOrFail(postJson('/api/supplier-bills', [
         'supplier_id' => $test->supplier->id,
         'purchase_order_id' => $order->id,
@@ -115,11 +131,7 @@ function pnrPurchase(
         'due_date' => '2026-04-10',
         'currency' => 'IDR',
         'status' => 'draft',
-        'items' => [[
-            'goods_receipt_item_id' => $receipt['items'][0]['id'], 'purchase_order_item_id' => $order->items()->firstOrFail()->id,
-            'product_id' => $product->id, 'account_id' => $test->variance->id,
-            'description' => 'Kertas A4 80 gram', 'quantity' => $billed ?? $received, 'unit_price' => $price, 'tax_percent' => 11,
-        ]],
+        'items' => [$billItem],
     ])->assertCreated()->json('data.id'));
 
     if ($rule !== null) {
@@ -153,6 +165,66 @@ function pnrOriginal(SupplierBill $bill, array $invoice = []): TaxInvoice
     postJson("/api/tax-invoices/{$ulid}/ready")->assertOk();
 
     return TaxInvoice::query()->where('ulid', $ulid)->firstOrFail();
+}
+
+/**
+ * Tagihan ber-snapshot PMK 131/2024 (tarif 12%, DPP nilai lain 11/12) tanpa tax_document_lines.
+ *
+ * @return array{0: TaxRule, 1: array{receiptItemId: int, productId: int, bill: SupplierBill, original: TaxInvoice}}
+ */
+function pnrSnapshotPurchase(): array
+{
+    $test = test();
+    $rule = TaxRule::factory()->consultantApproved()->create([
+        'tax_type' => 'ppn_input',
+        'rate_percent' => '12',
+        'dpp_multiplier' => '0.91666667',
+        'account_id' => $test->inputVat->id,
+        'effective_from' => '2026-01-01',
+    ]);
+
+    return [$rule, pnrPurchase(
+        rule: null,
+        snapshotRule: $rule,
+        invoice: ['dpp_idr' => '916666.67', 'ppn_idr' => '110000.00'],
+    )];
+}
+
+function pnrDraftBill(): SupplierBill
+{
+    $test = test();
+    $bill = SupplierBill::factory()->create([
+        'branch_id' => $test->branch->id,
+        'supplier_id' => $test->supplier->id,
+        'fiscal_year_id' => FiscalYear::query()->where('name', '2026')->value('id'),
+        'bill_date' => '2026-03-10',
+        'due_date' => '2026-04-10',
+        'currency' => 'IDR',
+        'status' => 'draft',
+    ]);
+
+    $bill->items()->create([
+        'account_id' => $test->variance->id,
+        'description' => 'Kertas A4 80 gram',
+        'quantity' => 10,
+        'unit_price' => 100000,
+        'discount_percent' => 0,
+        'tax_percent' => 11,
+        'line_total' => 1110000,
+    ]);
+
+    return $bill->refresh();
+}
+
+function pnrSyncBillTaxLines(SupplierBill $bill): void
+{
+    $rule = TaxRule::factory()->consultantApproved()->create([
+        'tax_type' => 'ppn_input',
+        'rate_percent' => '11',
+        'account_id' => test()->inputVat->id,
+        'effective_from' => '2026-01-01',
+    ]);
+    app(SyncDocumentTaxLinesAction::class)->execute($bill, $rule->tax_group_id);
 }
 
 /**
@@ -327,6 +399,296 @@ test('DPP nota mengikuti dasar DPP nilai lain bila faktur asalnya dicatat begitu
     pnrCreate(pnrReturn($purchase), $purchase['original'])->assertCreated()
         ->assertJsonPath('data.dpp_idr', '275000.00')
         ->assertJsonPath('data.ppn_idr', '33000.00');
+});
+
+test('retur penuh tagihan ber-snapshot PMK 131/2024 memakai DPP nilai lain dan PPN efektif 11%', function (): void {
+    [$rule, $purchase] = pnrSnapshotPurchase();
+    $item = $purchase['bill']->items()->sole();
+
+    expect($item->only(['tax_rule_id', 'tax_percent', 'dpp_multiplier_snapshot', 'dpp_amount', 'tax_amount']))->toBe([
+        'tax_rule_id' => $rule->id,
+        'tax_percent' => '12.00',
+        'dpp_multiplier_snapshot' => '0.91666667',
+        'dpp_amount' => '916666.67',
+        'tax_amount' => '110000.00',
+    ])
+        ->and($purchase['original']->only(['dpp_idr', 'ppn_idr']))->toBe(['dpp_idr' => '916666.67', 'ppn_idr' => '110000.00'])
+        ->and(pnrBalance($this->inputVat))->toBe('110000.00');
+
+    $return = pnrReturn($purchase, '10');
+    $quote = app(QuotePurchaseNotaReturAction::class)->execute($purchase['original'], $return);
+
+    expect($quote)->toBe([
+        'dpp' => '916666.67',
+        'ppn' => '110000.00',
+        'vat_by_item' => [$item->id => '110000.00'],
+    ]);
+
+    $note = TaxInvoice::query()->findOrFail(pnrCreate($return, $purchase['original'])->assertCreated()->json('data.id'));
+    $entry = JournalEntry::query()->findOrFail($note->journal_entry_id);
+
+    expect($note->only(['dpp_idr', 'ppn_idr']))->toBe(['dpp_idr' => '916666.67', 'ppn_idr' => '110000.00'])
+        ->and(pnrLines($entry->id))->toBe(['21150' => ['110000.00', '0.00'], '11400' => ['0.00', '110000.00']])
+        ->and(pnrBalance($this->inputVat))->toBe('0.00');
+});
+
+test('retur sebagian tagihan ber-snapshot PMK 131/2024 menghitung PPN efektif 11% per barang', function (): void {
+    [, $purchase] = pnrSnapshotPurchase();
+    $item = $purchase['bill']->items()->sole();
+    $return = pnrReturn($purchase, '3');
+
+    expect(app(QuotePurchaseNotaReturAction::class)->execute($purchase['original'], $return))->toBe([
+        'dpp' => '275000.00',
+        'ppn' => '33000.00',
+        'vat_by_item' => [$item->id => '33000.00'],
+    ]);
+
+    $note = TaxInvoice::query()->findOrFail(pnrCreate($return, $purchase['original'])->assertCreated()->json('data.id'));
+    $entry = JournalEntry::query()->findOrFail($note->journal_entry_id);
+
+    expect($note->only(['dpp_idr', 'ppn_idr']))->toBe(['dpp_idr' => '275000.00', 'ppn_idr' => '33000.00'])
+        ->and(pnrLines($entry->id))->toBe(['21150' => ['33000.00', '0.00'], '11400' => ['0.00', '33000.00']])
+        ->and(pnrBalance($this->inputVat))->toBe('77000.00');
+});
+
+test('ekspor Retur PM tagihan ber-snapshot PMK 131/2024 memakai DPP nilai lain dan lolos gerbang U6', function (): void {
+    Storage::fake(ExportStorage::privateDiskName());
+    $this->seed(CoretaxExportTemplateSeeder::class);
+    $template = CoretaxExportTemplate::query()->where('export_type', CoretaxExportTemplate::TYPE_NOTA_RETUR_XML)->firstOrFail();
+    $template->forceFill(['consultant_approved_at' => now(), 'consultant_license_ref' => 'KIP-004512'])->save();
+
+    [, $purchase] = pnrSnapshotPurchase();
+    $return = pnrReturn($purchase, '3');
+    $note = TaxInvoice::query()->findOrFail(pnrCreate($return, $purchase['original'])->assertCreated()->json('data.id'));
+    postJson("/api/tax-invoices/{$note->ulid}/ready")->assertOk();
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $this->branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
+        'coretax_export_template_id' => $template->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertAccepted();
+
+    $batch = CoretaxExportBatch::query()->sole();
+    expect($batch->error_message)->toBeNull()
+        ->and($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED);
+
+    $exported = simplexml_load_string((string) Storage::disk($batch->storage_disk)->get($batch->storage_path))->InputReturnDataList->InputReturnData;
+    $document = $exported->TransactionDocumentData;
+    $row = $exported->TransactionDetailsData->Rows;
+
+    expect((string) $document->ReturnTaxBase)->toBe('300000')
+        ->and((string) $document->ReturnOtherTaxBase)->toBe('275000')
+        ->and((string) $document->ReturnVAT)->toBe('33000')
+        ->and((string) $row->ReturnOtherTaxBaseCheck)->toBe('true')
+        ->and((string) $row->ReturnVAT)->toBe('33000');
+});
+
+test('ekspor Retur PM tagihan ber-snapshot tetap ditolak bila aturan pajaknya belum disetujui U6', function (): void {
+    Storage::fake(ExportStorage::privateDiskName());
+    $this->seed(CoretaxExportTemplateSeeder::class);
+    $template = CoretaxExportTemplate::query()->where('export_type', CoretaxExportTemplate::TYPE_NOTA_RETUR_XML)->firstOrFail();
+    $template->forceFill(['consultant_approved_at' => now(), 'consultant_license_ref' => 'KIP-004512'])->save();
+
+    $rule = TaxRule::factory()->create([
+        'tax_type' => 'ppn_input',
+        'rate_percent' => '12',
+        'dpp_multiplier' => '0.91666667',
+        'account_id' => $this->inputVat->id,
+        'effective_from' => '2026-01-01',
+        'consultant_approved_at' => null,
+    ]);
+    $purchase = pnrPurchase(
+        rule: null,
+        snapshotRule: $rule,
+        invoice: ['dpp_idr' => '916666.67', 'ppn_idr' => '110000.00'],
+    );
+    $return = pnrReturn($purchase, '3');
+    $note = TaxInvoice::query()->findOrFail(pnrCreate($return, $purchase['original'])->assertCreated()->json('data.id'));
+    postJson("/api/tax-invoices/{$note->ulid}/ready")->assertOk();
+
+    postJson('/api/coretax-exports', [
+        'branch_id' => $this->branch->id,
+        'export_type' => CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
+        'coretax_export_template_id' => $template->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'coretax_export.tax_rule_u6_required');
+});
+
+test('baris tagihan lama tanpa snapshot tetap memakai konversi vat_rate_conversion', function (): void {
+    $purchase = pnrPurchase(rule: ['rate_percent' => '12', 'dpp_multiplier' => '0.91666667']);
+    $item = $purchase['bill']->items()->sole();
+
+    expect($item->only(['tax_rule_id', 'dpp_multiplier_snapshot']))->toBe([
+        'tax_rule_id' => null,
+        'dpp_multiplier_snapshot' => null,
+    ]);
+
+    $return = pnrReturn($purchase, '3');
+    expect(app(QuotePurchaseNotaReturAction::class)->execute($purchase['original'], $return))->toBe([
+        'dpp' => '275000.00',
+        'ppn' => '33000.00',
+        'vat_by_item' => [$item->id => '33000.00'],
+    ]);
+});
+
+test('baris snapshot tarif nol dilewati sehingga hanya barang ber-PPN yang diretur', function (): void {
+    $taxedRule = TaxRule::factory()->consultantApproved()->create([
+        'tax_type' => 'ppn_input', 'rate_percent' => '12', 'dpp_multiplier' => '0.91666667',
+        'account_id' => $this->inputVat->id, 'effective_from' => '2026-01-01',
+    ]);
+    $zeroRule = TaxRule::factory()->consultantApproved()->create([
+        'tax_type' => 'ppn_input', 'rate_percent' => '0', 'dpp_multiplier' => '1',
+        'account_id' => $this->inputVat->id, 'effective_from' => '2026-01-01',
+    ]);
+    $bill = SupplierBill::factory()->confirmed()->create([
+        'branch_id' => $this->branch->id,
+        'supplier_id' => $this->supplier->id,
+        'fiscal_year_id' => FiscalYear::query()->where('name', '2026')->value('id'),
+        'bill_date' => '2026-03-10',
+        'due_date' => '2026-04-10',
+        'currency' => 'IDR',
+    ]);
+    $taxedReceiptItem = GoodsReceiptItem::factory()->create();
+    $zeroReceiptItem = GoodsReceiptItem::factory()->create();
+    $taxedItem = $bill->items()->create([
+        'goods_receipt_item_id' => $taxedReceiptItem->id,
+        'product_id' => $taxedReceiptItem->product_id,
+        'account_id' => $this->variance->id,
+        'description' => 'Kertas A4 80 gram',
+        'quantity' => 10,
+        'unit_price' => 100000,
+        'discount_percent' => 0,
+        'tax_percent' => 12,
+        'tax_rule_id' => $taxedRule->id,
+        'dpp_multiplier_snapshot' => '0.91666667',
+        'dpp_amount' => '916666.67',
+        'tax_amount' => '110000.00',
+        'line_total' => '1110000.00',
+    ]);
+    $zeroItem = $bill->items()->create([
+        'goods_receipt_item_id' => $zeroReceiptItem->id,
+        'product_id' => $zeroReceiptItem->product_id,
+        'account_id' => $this->variance->id,
+        'description' => 'Barang bebas PPN',
+        'quantity' => 2,
+        'unit_price' => 50000,
+        'discount_percent' => 0,
+        'tax_percent' => 0,
+        'tax_rule_id' => $zeroRule->id,
+        'dpp_multiplier_snapshot' => '1.00000000',
+        'dpp_amount' => '100000.00',
+        'tax_amount' => '0.00',
+        'line_total' => '100000.00',
+    ]);
+    $original = TaxInvoice::factory()->input()->ready()->create([
+        'branch_id' => $this->branch->id,
+        'company_id' => $bill->company_id,
+        'source_type' => SupplierBill::class,
+        'source_id' => $bill->id,
+        'tax_date' => '2026-03-10',
+        'dpp_idr' => '916666.67',
+        'ppn_idr' => '110000.00',
+    ]);
+    $return = SupplierReturn::factory()->create([
+        'supplier_id' => $this->supplier->id,
+        'warehouse_id' => $this->warehouse->id,
+        'return_date' => '2026-03-18',
+        'status' => 'confirmed',
+    ]);
+    SupplierReturnItem::factory()->create([
+        'supplier_return_id' => $return->id,
+        'goods_receipt_item_id' => $taxedReceiptItem->id,
+        'product_id' => $taxedReceiptItem->product_id,
+        'quantity_returned' => 3,
+        'unit_price' => 100000,
+    ]);
+    SupplierReturnItem::factory()->create([
+        'supplier_return_id' => $return->id,
+        'goods_receipt_item_id' => $zeroReceiptItem->id,
+        'product_id' => $zeroReceiptItem->product_id,
+        'quantity_returned' => 1,
+        'unit_price' => 50000,
+    ]);
+
+    $calculator = app(PurchaseReturnTaxCalculator::class);
+
+    expect($calculator->isTaxed($zeroItem))->toBeFalse()
+        ->and($calculator->returnedQuantities($bill, $return))->toBe([$taxedItem->id => '3.00'])
+        ->and(app(QuotePurchaseNotaReturAction::class)->execute($original, $return))->toBe([
+            'dpp' => '275000.00',
+            'ppn' => '33000.00',
+            'vat_by_item' => [$taxedItem->id => '33000.00'],
+        ]);
+});
+
+test('memperbarui draf tagihan yang mengganti item menghapus tax_document_lines lama', function (): void {
+    $bill = pnrDraftBill();
+    pnrSyncBillTaxLines($bill);
+    $oldItemId = $bill->items()->sole()->id;
+
+    expect(TaxDocumentLine::query()->where('taxable_type', SupplierBill::class)->where('taxable_id', $bill->id)->count())->toBeGreaterThan(0);
+
+    putJson("/api/supplier-bills/{$bill->ulid}", [
+        'items' => [[
+            'account_id' => $this->variance->id,
+            'description' => 'Kertas A4 80 gram pengganti',
+            'quantity' => 5,
+            'unit_price' => 120000,
+            'discount_percent' => 0,
+            'tax_percent' => 11,
+        ]],
+    ])->assertOk();
+
+    expect(TaxDocumentLine::query()->where('taxable_type', SupplierBill::class)->where('taxable_id', $bill->id)->count())->toBe(0)
+        ->and(TaxDocumentLine::query()->where('taxable_item_id', $oldItemId)->count())->toBe(0)
+        ->and($bill->refresh()->items()->count())->toBe(1);
+});
+
+test('menghapus draf tagihan ikut menghapus tax_document_lines', function (): void {
+    $bill = pnrDraftBill();
+    pnrSyncBillTaxLines($bill);
+    $oldItemId = $bill->items()->sole()->id;
+
+    expect(TaxDocumentLine::query()->where('taxable_type', SupplierBill::class)->where('taxable_id', $bill->id)->count())->toBeGreaterThan(0);
+
+    deleteJson("/api/supplier-bills/{$bill->ulid}")->assertNoContent();
+
+    expect(TaxDocumentLine::query()->where('taxable_type', SupplierBill::class)->where('taxable_id', $bill->id)->count())->toBe(0)
+        ->and(TaxDocumentLine::query()->where('taxable_item_id', $oldItemId)->count())->toBe(0)
+        ->and(SupplierBill::query()->whereKey($bill->id)->exists())->toBeFalse();
+});
+
+test('tagihan terposting tidak bisa dihapus dan tax_document_lines-nya tidak disentuh', function (): void {
+    $purchase = pnrPurchase();
+    $bill = $purchase['bill'];
+    $taxLineIds = TaxDocumentLine::query()
+        ->where('taxable_type', SupplierBill::class)
+        ->where('taxable_id', $bill->id)
+        ->pluck('id')
+        ->all();
+
+    expect($taxLineIds)->not->toBeEmpty();
+
+    deleteJson("/api/supplier-bills/{$bill->ulid}")->assertStatus(422);
+
+    putJson("/api/supplier-bills/{$bill->ulid}", [
+        'items' => [[
+            'account_id' => $this->variance->id,
+            'description' => 'Kertas A4 80 gram pengganti',
+            'quantity' => 5,
+            'unit_price' => 120000,
+            'discount_percent' => 0,
+            'tax_percent' => 11,
+        ]],
+    ])->assertStatus(422);
+
+    expect(TaxDocumentLine::query()->whereKey($taxLineIds)->count())->toBe(count($taxLineIds))
+        ->and(SupplierBill::query()->whereKey($bill->id)->exists())->toBeTrue();
 });
 
 test('retur dalam satuan pembelian tidak dikalikan isi kemasan', function (): void {

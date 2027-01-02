@@ -31,6 +31,7 @@ export interface TransactionLineItem {
     unit_price: number;
     discount_percent?: number;
     tax_percent?: number;
+    tax_rule_label?: string;
 }
 
 const productDisplayLabel = (item: TransactionLineItem): string =>
@@ -185,7 +186,14 @@ export function TransactionLineItemsTable<T extends TransactionLineItem>({
                                 <StackedItemField
                                     label={tr('column.tax_percent', 'Tax %')}
                                 >
-                                    {formatQty(field.tax_percent ?? 0)}%
+                                    <div>
+                                        {formatQty(field.tax_percent ?? 0)}%
+                                    </div>
+                                    {field.tax_rule_label && (
+                                        <div className="text-xs text-muted-foreground">
+                                            {field.tax_rule_label}
+                                        </div>
+                                    )}
                                 </StackedItemField>
                                 <StackedItemField
                                     label={tr(
@@ -293,7 +301,14 @@ export function TransactionLineItemsTable<T extends TransactionLineItem>({
                                         </TableCell>
                                     )}
                                     <TableCell className="text-right">
-                                        {formatQty(field.tax_percent ?? 0)}%
+                                        <div>
+                                            {formatQty(field.tax_percent ?? 0)}%
+                                        </div>
+                                        {field.tax_rule_label && (
+                                            <div className="text-xs text-muted-foreground">
+                                                {field.tax_rule_label}
+                                            </div>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right font-medium">
                                         {formatCurrency(lineTotal, currency)}

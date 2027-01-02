@@ -1,5 +1,13 @@
 {
     "customer_invoices.line_quantity_exceeds_billable": "Jumlah :item melebihi yang masih bisa ditagih dari pesanan penjualan. Maksimal untuk faktur ini :max.",
     "customer_invoices.line_source_mismatch": "Baris ini tidak lagi cocok dengan pesanan penjualan atau surat jalan yang tersimpan di faktur ini. Muat ulang faktur, lalu coba lagi.",
-    "customer_invoices.tax_rule_not_effective": "Grup pajak faktur ini tidak punya aturan PPN yang berlaku pada :date. Perpanjang atau aktifkan aturannya, ubah tanggal faktur, atau isi pajak baris dengan 0%."
+    "customer_invoices.tax_rule_not_effective": "Grup pajak faktur ini tidak punya aturan PPN yang berlaku pada :date. Perpanjang atau aktifkan aturannya, ubah tanggal faktur, atau isi pajak baris dengan 0%.",
+    "customer_invoices.tax_rule": "Aturan Pajak",
+    "customer_invoices.tax_rule_placeholder": "Pilih aturan pajak (opsional)",
+    "customer_invoices.tax_rule_manual": "Tanpa aturan (% pajak manual)",
+    "customer_invoices.dpp_amount": "DPP",
+    "customer_invoices.tax_amount": "Jumlah Pajak",
+    "customer_invoices.tax_rule_u6_required": "Aturan pajak yang dipilih belum disetujui melalui tinjauan konsultan U6.",
+    "customer_invoices.tax_rule_direction_invalid": "Aturan pajak yang dipilih bukan aturan PPN keluaran untuk faktur penjualan.",
+    "customer_invoices.tax_rule_company_invalid": "Aturan pajak yang dipilih milik perusahaan lain."
 }

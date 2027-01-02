@@ -14,6 +14,7 @@ use App\Models\TaxGroup;
 use App\Models\TaxRule;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Services\Currency\DocumentFxSnapshotService;
+use App\Services\Tax\LineTaxSnapshotCalculator;
 use App\Services\Tax\TaxRuleLookupService;
 use App\Support\Accounting\BcMath;
 use App\Support\Company\CompanyQueryScope;
@@ -39,6 +40,7 @@ class SyncCustomerInvoiceTaxLinesAction
         private readonly SyncDocumentTaxLinesAction $syncDocumentTaxLines,
         private readonly ResolveExchangeRateAction $exchangeRates,
         private readonly TaxRuleLookupService $taxRules,
+        private readonly LineTaxSnapshotCalculator $lineTax,
     ) {}
 
     /**
@@ -46,7 +48,9 @@ class SyncCustomerInvoiceTaxLinesAction
      */
     public function execute(CustomerInvoice $invoice, ?int $taxGroupId = null): void
     {
-        $taxGroupId ??= $this->storedTaxGroupId($invoice) ?? $this->matchingTaxGroupId($invoice);
+        $taxGroupId ??= $this->explicitTaxGroupId($invoice)
+            ?? $this->storedTaxGroupId($invoice)
+            ?? $this->matchingTaxGroupId($invoice);
 
         if ($taxGroupId === null) {
             return;
@@ -76,6 +80,76 @@ class SyncCustomerInvoiceTaxLinesAction
         if ($hasOrphans) {
             $this->execute($invoice);
         }
+    }
+
+    /**
+     * Grup pajak dari baris yang memilih `tax_rule_id` eksplisit. Aturan wajib arah penjualan
+     * (`ppn_output`), sudah disetujui U6, dan masih aktif/berlaku pada tanggal faktur.
+     */
+    private function explicitTaxGroupId(CustomerInvoice $invoice): ?int
+    {
+        /** @var EloquentCollection<int, CustomerInvoiceItem> $items */
+        $items = $invoice->items()->whereNotNull('tax_rule_id')->get(['id', 'tax_rule_id']);
+
+        if ($items->isEmpty()) {
+            return null;
+        }
+
+        $ruleIds = $items->pluck('tax_rule_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values();
+        $rules = TaxRule::query()->whereKey($ruleIds->all())->get()->keyBy('id');
+        $groupId = null;
+
+        foreach ($items as $item) {
+            $rule = $rules->get((int) $item->tax_rule_id);
+
+            if (! $rule instanceof TaxRule) {
+                $this->throwTaxRuleNotEffective($invoice);
+            }
+
+            if (! $this->lineTax->supportsDirection($rule, LineTaxSnapshotCalculator::OUTPUT_VAT_TYPE)) {
+                throw ValidationException::withMessages([
+                    'items' => [__('customer_invoices.tax_rule_direction_invalid')],
+                ]);
+            }
+
+            if (! $rule->isConsultantApproved()) {
+                throw ValidationException::withMessages([
+                    'items' => [__('customer_invoices.tax_rule_u6_required')],
+                ]);
+            }
+
+            $ruleGroupId = (int) $rule->tax_group_id;
+            $groupId ??= $ruleGroupId;
+
+            if ($ruleGroupId !== $groupId) {
+                $this->throwTaxRuleNotEffective($invoice);
+            }
+        }
+
+        $activeRuleIds = $this->taxRules->activeRulesFor((int) $groupId, $invoice->invoice_date->toDateString())
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+
+        foreach ($ruleIds as $ruleId) {
+            if (! in_array((int) $ruleId, $activeRuleIds, true)) {
+                $this->throwTaxRuleNotEffective($invoice);
+            }
+        }
+
+        return (int) $groupId;
+    }
+
+    private function throwTaxRuleNotEffective(CustomerInvoice $invoice): never
+    {
+        throw ValidationException::withMessages([
+            'items' => [__('customer_invoices.tax_rule_not_effective', [
+                'date' => $invoice->invoice_date->toDateString(),
+            ])],
+        ]);
     }
 
     private function storedTaxGroupId(CustomerInvoice $invoice): ?int
@@ -141,6 +215,7 @@ class SyncCustomerInvoiceTaxLinesAction
         $vatLines = $taxLines->where('is_withholding', false)->groupBy('taxable_item_id');
 
         foreach ($invoice->items()->where('tax_percent', '>', 0)->get() as $item) {
+            /** @var CustomerInvoiceItem $item */
             $itemVatLines = $vatLines->get($item->getKey());
 
             if ($itemVatLines === null) {
@@ -151,12 +226,27 @@ class SyncCustomerInvoiceTaxLinesAction
                 ]);
             }
 
-            $item->update([
+            $itemUpdates = [
                 'line_total' => $itemVatLines->reduce(
                     fn (string $total, TaxDocumentLine $line): string => bcadd($total, (string) $line->tax_amount, 2),
                     (string) $itemVatLines->first()->base_amount,
                 ),
-            ]);
+            ];
+
+            if ($item->tax_rule_id !== null) {
+                $first = $itemVatLines->first();
+
+                if ($first instanceof TaxDocumentLine) {
+                    $itemUpdates['dpp_multiplier_snapshot'] = (string) $first->dpp_multiplier_snapshot;
+                    $itemUpdates['dpp_amount'] = (string) $first->dpp_amount;
+                    $itemUpdates['tax_amount'] = $itemVatLines->reduce(
+                        fn (string $total, TaxDocumentLine $line): string => bcadd($total, (string) $line->tax_amount, 2),
+                        '0.00',
+                    );
+                }
+            }
+
+            $item->update($itemUpdates);
         }
     }
 

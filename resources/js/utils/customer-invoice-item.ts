@@ -17,6 +17,10 @@ export const customerInvoiceItemToFormData = (
     unit_price: Number(item.unit_price || 0),
     discount_percent: Number(item.discount_percent || 0),
     tax_percent: Number(item.tax_percent || 0),
+    tax_rule_id: item.tax_rule_id ? String(item.tax_rule_id) : '',
+    tax_rule_label: item.tax_rule
+        ? `${item.tax_rule.code} - ${item.tax_rule.name}`
+        : '',
     sales_order_item_id: item.sales_order_item_id
         ? String(item.sales_order_item_id)
         : '',
@@ -44,6 +48,8 @@ export const getCustomerInvoiceItemDefaults = (
     unit_price: Number(item?.unit_price || 0),
     discount_percent: Number(item?.discount_percent || 0),
     tax_percent: Number(item?.tax_percent || 0),
+    tax_rule_id: item?.tax_rule_id || '',
+    tax_rule_label: item?.tax_rule_label || '',
     sales_order_item_id: item?.sales_order_item_id || '',
     delivery_order_item_id: item?.delivery_order_item_id || '',
     notes: item?.notes || '',

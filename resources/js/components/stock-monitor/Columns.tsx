@@ -62,6 +62,7 @@ export function createStockMonitorColumns(): ColumnDef<StockMonitorItem>[] {
                 id: 'warehouse_name',
                 header: { key: 'column.warehouse', fallback: 'Warehouse' },
                 getWarehouse: (item) => item.warehouse,
+                className: 'max-w-48',
             }),
             'detail',
             { key: 'column.warehouse', fallback: 'Warehouse' },
