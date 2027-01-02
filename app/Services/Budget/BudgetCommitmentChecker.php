@@ -427,35 +427,79 @@ class BudgetCommitmentChecker
             ];
         }
 
-        $totalActual = $this->zero();
+        if ($groups === []) {
+            return $this->zero();
+        }
+
+        $conditions = [];
 
         foreach ($groups as $group) {
             foreach ($this->mergeDateRanges($group['ranges']) as [$start, $end]) {
-                $query = DB::table('journal_entry_lines')
-                    ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
-                    ->where('journal_entry_lines.account_id', $group['account_id'])
-                    ->where('journal_entries.fiscal_year_id', $group['fiscal_year_id'])
-                    ->where('journal_entries.status', 'posted')
-                    ->whereBetween('journal_entries.entry_date', [$start, $end]);
-
-                CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId);
-
-                $row = $query
-                    ->selectRaw(
-                        'COALESCE(SUM(journal_entry_lines.debit), 0) as total_debit, '
-                        . 'COALESCE(SUM(journal_entry_lines.credit), 0) as total_credit',
-                    )
-                    ->first();
-
-                $debit = $this->normalizeDecimal($row->total_debit ?? 0);
-                $credit = $this->normalizeDecimal($row->total_credit ?? 0);
-
-                $lineActual = in_array($group['account_type'], self::SPENDING_ACCOUNT_TYPES, true)
-                    ? bcsub($debit, $credit, self::SCALE)
-                    : bcsub($credit, $debit, self::SCALE);
-
-                $totalActual = bcadd($totalActual, $lineActual, self::SCALE);
+                $conditions[] = [
+                    'fiscal_year_id' => $group['fiscal_year_id'],
+                    'account_id' => $group['account_id'],
+                    'start' => $start,
+                    'end' => $end,
+                ];
             }
+        }
+
+        if ($conditions === []) {
+            return $this->zero();
+        }
+
+        $query = DB::table('journal_entry_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->where('journal_entries.status', 'posted')
+            ->where(function ($scope) use ($conditions): void {
+                foreach ($conditions as $condition) {
+                    $scope->orWhere(function ($inner) use ($condition): void {
+                        $inner->where('journal_entry_lines.account_id', $condition['account_id'])
+                            ->where('journal_entries.fiscal_year_id', $condition['fiscal_year_id'])
+                            ->whereBetween('journal_entries.entry_date', [$condition['start'], $condition['end']]);
+                    });
+                }
+            });
+
+        CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId);
+
+        $rows = $query
+            ->groupBy('journal_entry_lines.account_id', 'journal_entries.fiscal_year_id')
+            ->selectRaw(
+                'journal_entry_lines.account_id as account_id, '
+                . 'journal_entries.fiscal_year_id as fiscal_year_id, '
+                . 'COALESCE(SUM(journal_entry_lines.debit), 0) as total_debit, '
+                . 'COALESCE(SUM(journal_entry_lines.credit), 0) as total_credit',
+            )
+            ->get();
+
+        $actualsByGroup = [];
+
+        foreach ($rows as $row) {
+            $actualsByGroup[(int) $row->fiscal_year_id . ':' . (int) $row->account_id] = [
+                'debit' => $this->normalizeDecimal($row->total_debit ?? 0),
+                'credit' => $this->normalizeDecimal($row->total_credit ?? 0),
+            ];
+        }
+
+        $totalActual = $this->zero();
+
+        foreach ($groups as $key => $group) {
+            $actual = $actualsByGroup[$key] ?? null;
+
+            if ($actual === null) {
+                $debit = $this->zero();
+                $credit = $this->zero();
+            } else {
+                $debit = $actual['debit'];
+                $credit = $actual['credit'];
+            }
+
+            $lineActual = in_array($group['account_type'], self::SPENDING_ACCOUNT_TYPES, true)
+                ? bcsub($debit, $credit, self::SCALE)
+                : bcsub($credit, $debit, self::SCALE);
+
+            $totalActual = bcadd($totalActual, $lineActual, self::SCALE);
         }
 
         return $totalActual;

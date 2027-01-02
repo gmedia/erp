@@ -6,6 +6,7 @@ namespace App\Actions\CustomerInvoices;
 
 use App\Actions\DocumentEmails\SendBusinessDocumentEmailAction;
 use App\Exceptions\ApiErrorException;
+use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceReminder;
 use App\Services\Pdf\DocumentValueFormatter;
@@ -33,6 +34,8 @@ final class SendPaymentRemindersAction
 
     /** Server email yang mati menunggu sampai batas waktu untuk setiap faktur, jadi sisanya ditunda ke hari berikutnya. */
     private const MAX_CONSECUTIVE_FAILURES = 5;
+
+    private const CHUNK_SIZE = 200;
 
     public function __construct(
         private readonly SendBusinessDocumentEmailAction $sendEmail,
@@ -122,26 +125,105 @@ final class SendPaymentRemindersAction
     {
         $days = PaymentReminderSettings::days();
         $today = Carbon::today();
-        $candidates = $this->remindable()
-            ->whereDate('due_date', '<=', $today->copy()->subDays($days[0])->toDateString())
-            ->select('id')
-            ->lazyById(200);
+        $cutoff = $today->copy()->subDays($days[0])->toDateString();
+        $lastId = 0;
 
-        foreach ($candidates as $candidate) {
-            // Dibaca ulang per faktur: pembayaran bisa masuk selagi email untuk faktur sebelumnya dikirim.
-            $invoice = $this->remindable()->with('customer')->find($candidate->id);
+        do {
+            $candidates = $this->remindable()
+                ->where('due_date', '<=', $cutoff)
+                ->where('id', '>', $lastId)
+                ->orderBy('id')
+                ->limit(self::CHUNK_SIZE)
+                ->get(['id', 'customer_id']);
 
-            if ($invoice === null || filter_var($invoice->customer->email, FILTER_VALIDATE_EMAIL) === false) {
-                continue;
+            if ($candidates->isEmpty()) {
+                break;
             }
 
-            $daysOverdue = (int) $invoice->due_date->copy()->startOfDay()->diffInDays($today);
-            $stage = count(array_filter($days, static fn (int $day): bool => $day <= $daysOverdue));
+            $lastId = (int) $candidates->max('id');
+            $invoiceIds = $candidates->pluck('id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->all();
+            $customerIds = $candidates->pluck('customer_id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+            $customers = $this->loadCustomers($customerIds);
+            $latestReminders = $this->loadLatestReminders($invoiceIds);
 
-            if ($stage > 0 && $this->isPending($invoice, $stage)) {
-                yield [$invoice, $stage, $daysOverdue];
+            foreach ($invoiceIds as $invoiceId) {
+                // Dibaca ulang per faktur: pembayaran bisa masuk selagi email untuk faktur sebelumnya dikirim.
+                $invoice = $this->remindable()->find($invoiceId);
+
+                if ($invoice === null) {
+                    continue;
+                }
+
+                $customer = $customers[(int) $invoice->customer_id] ?? null;
+
+                if ($customer === null) {
+                    $invoice->load('customer');
+                    $customer = $invoice->customer;
+                } else {
+                    $invoice->setRelation('customer', $customer);
+                }
+
+                if (filter_var($customer->email, FILTER_VALIDATE_EMAIL) === false) {
+                    continue;
+                }
+
+                $daysOverdue = (int) $invoice->due_date->copy()->startOfDay()->diffInDays($today);
+                $stage = count(array_filter($days, static fn (int $day): bool => $day <= $daysOverdue));
+                $reminderKey = $invoiceId . '|' . $invoice->due_date->toDateString();
+
+                if ($stage > 0 && $this->isPending($stage, $latestReminders[$reminderKey] ?? null)) {
+                    yield [$invoice, $stage, $daysOverdue];
+                }
             }
+        } while ($candidates->count() === self::CHUNK_SIZE);
+    }
+
+    /**
+     * @param  list<int>  $customerIds
+     * @return array<int, Customer>
+     */
+    private function loadCustomers(array $customerIds): array
+    {
+        if ($customerIds === []) {
+            return [];
         }
+
+        return Customer::query()
+            ->whereIn('id', $customerIds)
+            ->get(['id', 'name', 'email'])
+            ->keyBy('id')
+            ->all();
+    }
+
+    /**
+     * @param  list<int>  $invoiceIds
+     * @return array<string, CustomerInvoiceReminder>
+     */
+    private function loadLatestReminders(array $invoiceIds): array
+    {
+        if ($invoiceIds === []) {
+            return [];
+        }
+
+        $latest = [];
+        $reminders = CustomerInvoiceReminder::query()
+            ->whereIn('customer_invoice_id', $invoiceIds)
+            ->orderBy('stage')
+            ->orderBy('id')
+            ->get(['id', 'customer_invoice_id', 'due_date', 'stage', 'status', 'attempts']);
+
+        foreach ($reminders as $reminder) {
+            $key = (int) $reminder->customer_invoice_id . '|' . $reminder->due_date->toDateString();
+            $latest[$key] = $reminder;
+        }
+
+        return $latest;
     }
 
     /**
@@ -158,15 +240,9 @@ final class SendPaymentRemindersAction
                 ->orWhereHas('company', fn (Builder $company) => $company->where('is_active', true)));
     }
 
-    private function isPending(CustomerInvoice $invoice, int $stage): bool
+    private function isPending(int $stage, ?CustomerInvoiceReminder $latest): bool
     {
         // Jenjang lebih tinggi bisa sudah tercatat bila admin mengubah daftar hari.
-        $latest = CustomerInvoiceReminder::query()
-            ->where('customer_invoice_id', $invoice->id)
-            ->whereDate('due_date', $invoice->due_date->toDateString())
-            ->orderByDesc('stage')
-            ->first();
-
         if ($latest === null || $latest->stage < $stage) {
             return true;
         }

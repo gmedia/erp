@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Sales\SalesPromotionCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
@@ -1129,4 +1130,49 @@ test('promosi menolak rujukan pelanggan dan produk cabang lain untuk pengguna te
         'applies_to' => 'product',
         'targets' => [['target_type' => 'product', 'target_id' => $productA1->id]],
     ]))->assertCreated();
+});
+
+test('evaluate memuat hitungan redemption per pelanggan dengan jumlah query terbatas', function () {
+    $company = spCompany();
+    $branch = spBranch($company);
+    $customer = spCustomer($company, $branch);
+    $calculator = app(SalesPromotionCalculator::class);
+
+    $promotions = collect(range(1, 5))->map(fn (int $number): SalesPromotion => spPromo($company, [
+        'code' => 'PROMO-BATAS-' . $number,
+        'discount_type' => 'fixed',
+        'discount_value' => '5000.0000',
+        'max_uses_per_customer' => 1,
+        'priority' => 10 - $number,
+    ]));
+
+    SalesPromotionRedemption::query()->create([
+        'company_id' => $company->id,
+        'sales_promotion_id' => $promotions[0]->id,
+        'customer_id' => $customer->id,
+        'reference_type' => 'manual',
+        'discount_amount' => '5000.0000',
+        'redeemed_at' => '2027-01-10 10:00:00',
+    ]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $result = $calculator->evaluate([
+            'company_id' => $company->id,
+            'customer_id' => $customer->id,
+            'subtotal' => '100000',
+            'evaluated_at' => '2027-01-15 10:00:00',
+        ]);
+        $queryCount = count(DB::getQueryLog());
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $reasons = collect($result['rejected'])->pluck('reason', 'promotion_id');
+
+    expect($reasons[$promotions[0]->id])->toBe('max_uses_per_customer_reached')
+        ->and($result['applied_promotions'][0]['promotion_id'])->toBe($promotions[1]->id)
+        ->and($queryCount)->toBeLessThanOrEqual(4);
 });

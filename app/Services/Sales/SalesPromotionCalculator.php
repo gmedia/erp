@@ -72,6 +72,20 @@ final class SalesPromotionCalculator
             ->orderBy('id')
             ->get();
 
+        $promotionIdsNeedingCustomerCount = [];
+
+        foreach ($promotions as $promotion) {
+            if ($promotion->max_uses_per_customer !== null) {
+                $promotionIdsNeedingCustomerCount[] = (int) $promotion->id;
+            }
+        }
+
+        $redemptionCounts = $this->redemptionCountsForCustomer(
+            $companyId,
+            $customerId,
+            $promotionIdsNeedingCustomerCount,
+        );
+
         $rejected = [];
         $eligible = [];
 
@@ -84,6 +98,7 @@ final class SalesPromotionCalculator
                 $evaluatedAt,
                 $coupon,
                 $couponCode,
+                $redemptionCounts,
             );
 
             if ($reason !== null) {
@@ -239,6 +254,9 @@ final class SalesPromotionCalculator
         return $this->evaluate($context);
     }
 
+    /**
+     * @param  array<int, int>  $redemptionCounts
+     */
     private function ineligibilityReason(
         SalesPromotion $promotion,
         int $companyId,
@@ -247,6 +265,7 @@ final class SalesPromotionCalculator
         Carbon $evaluatedAt,
         ?SalesPromotionCoupon $coupon,
         ?string $couponCode,
+        array $redemptionCounts,
     ): ?string {
         if ((int) $promotion->company_id !== $companyId) {
             return 'company_mismatch';
@@ -280,11 +299,7 @@ final class SalesPromotionCalculator
                 return 'customer_required';
             }
 
-            $redemptions = SalesPromotionRedemption::query()
-                ->where('company_id', $companyId)
-                ->where('sales_promotion_id', $promotion->id)
-                ->where('customer_id', $customerId)
-                ->count();
+            $redemptions = $redemptionCounts[(int) $promotion->id] ?? 0;
 
             if ($redemptions >= (int) $promotion->max_uses_per_customer) {
                 return 'max_uses_per_customer_reached';
@@ -323,6 +338,34 @@ final class SalesPromotionCalculator
         }
 
         return null;
+    }
+
+    /**
+     * @param  list<int>  $promotionIds
+     * @return array<int, int>
+     */
+    private function redemptionCountsForCustomer(int $companyId, ?int $customerId, array $promotionIds): array
+    {
+        if ($customerId === null || $promotionIds === []) {
+            return [];
+        }
+
+        $rows = SalesPromotionRedemption::query()
+            ->where('company_id', $companyId)
+            ->where('customer_id', $customerId)
+            ->whereIn('sales_promotion_id', $promotionIds)
+            ->groupBy('sales_promotion_id')
+            ->selectRaw('sales_promotion_id, COUNT(*) as redemption_count')
+            ->toBase()
+            ->get();
+
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $counts[(int) $row->sales_promotion_id] = (int) $row->redemption_count;
+        }
+
+        return $counts;
     }
 
     /**
