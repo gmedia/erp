@@ -85,7 +85,10 @@ Route::prefix('reports')->group(function () {
     Route::get('demand-forecast/replenishments', [DemandForecastReportController::class, 'replenishmentHistory'])
         ->middleware('permission:stock_monitor,true');
     Route::post('demand-forecast/replenishments', [DemandForecastReportController::class, 'createReplenishment'])
-        ->middleware('permission:stock_monitor,true');
+        ->middleware([
+            'permission:stock_monitor,true',
+            'permission-any:purchase_request.create,purchase_rfq.create',
+        ]);
     Route::get('wms-bin-occupancy', [WmsBinOccupancyReportController::class, 'index'])
         ->middleware('permission:wms_bin_occupancy_report');
     Route::post('stock-movement/export', [StockMovementReportController::class, 'export'])
