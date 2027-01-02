@@ -201,6 +201,9 @@ export function SubcontractIssueDialog({
                                         setComponent(index, 'product_id', value)
                                     }
                                     url="/api/products"
+                                    label={t(
+                                        'page.subcontract_orders.select_product',
+                                    )}
                                     labelFn={(product) =>
                                         `${product.code} — ${product.name}`
                                     }
@@ -220,6 +223,9 @@ export function SubcontractIssueDialog({
                                         )
                                     }
                                     url={warehouseUrl}
+                                    label={t(
+                                        'page.subcontract_orders.select_warehouse',
+                                    )}
                                     labelFn={(warehouse) => warehouse.name}
                                     placeholder={t(
                                         'page.subcontract_orders.select_warehouse',

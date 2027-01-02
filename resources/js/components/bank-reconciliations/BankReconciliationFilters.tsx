@@ -10,12 +10,14 @@ import {
 } from '@/components/common/TranslatedText';
 
 function AccountFilterSelect({
+    label,
     placeholder,
-}: Readonly<{ placeholder: TranslatableLabel }>) {
+}: Readonly<{ label?: string; placeholder: TranslatableLabel }>) {
     const translatedPlaceholder = useTranslatableText(placeholder);
     return (
         <AsyncSelect
             url="/api/accounts?is_active=1&has_children=0"
+            label={label}
             placeholder={translatedPlaceholder}
         />
     );

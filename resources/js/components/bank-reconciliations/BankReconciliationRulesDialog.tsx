@@ -450,6 +450,9 @@ export const BankReconciliationRulesDialog =
                                     </Label>
                                     <AsyncSelect<AccountOption>
                                         url="/api/accounts"
+                                        label={t(
+                                            'bank_reconciliation.bank_account',
+                                        )}
                                         value={
                                             form.bank_account_id
                                                 ? String(form.bank_account_id)

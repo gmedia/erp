@@ -1316,6 +1316,7 @@ function DisposalAccountField({
                 value={value || undefined}
                 onValueChange={onChange}
                 url="/api/accounts?is_active=1&has_children=0"
+                label={label}
                 placeholder={t('admin.accounting.placeholder')}
                 initialLabel={initialLabel}
                 labelFn={(item) =>

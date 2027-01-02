@@ -851,9 +851,13 @@ export default function FiniteCrpPage() {
         },
     });
 
-    const invalidate = () => {
+    const invalidateLists = () => {
         void queryClient.invalidateQueries({ queryKey: ['finite-crp-runs'] });
         void queryClient.invalidateQueries({ queryKey: ['finite-crp-latest'] });
+    };
+
+    const invalidate = () => {
+        invalidateLists();
         void queryClient.invalidateQueries({ queryKey: ['finite-crp-run'] });
     };
 
@@ -889,8 +893,11 @@ export default function FiniteCrpPage() {
         mutationFn: async (ulid: string) => {
             await axios.delete(`${API}/${ulid}`);
         },
-        onSuccess: () => {
-            invalidate();
+        onSuccess: (_data, ulid) => {
+            invalidateLists();
+            queryClient.removeQueries({
+                queryKey: ['finite-crp-run', ulid],
+            });
             toast.success(ui('toast.deleted'));
             setDeleteTarget(null);
             setDetailUlid(null);

@@ -75,12 +75,13 @@ export function usePosBackofficeList<T>({
     };
 }
 
-function PosBranchFilterSelect() {
+function PosBranchFilterSelect({ label }: Readonly<{ label?: string }>) {
     const { t } = useTranslation();
 
     return (
         <AsyncSelect
             url="/api/branches"
+            label={label}
             placeholder={t('page.pos_terminals.select_branch')}
         />
     );

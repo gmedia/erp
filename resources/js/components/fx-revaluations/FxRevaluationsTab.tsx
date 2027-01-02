@@ -91,10 +91,15 @@ export function FxRevaluationsTab() {
           }
         : undefined;
 
-    const runAction = async (fn: () => Promise<unknown>, failedKey: string) => {
+    const runAction = async (
+        fn: () => Promise<unknown>,
+        failedKey: string,
+        beforeInvalidate?: () => void,
+    ) => {
         setBusy(true);
         try {
             await fn();
+            beforeInvalidate?.();
             await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
             return true;
         } catch (error: unknown) {
@@ -122,9 +127,15 @@ export function FxRevaluationsTab() {
         if (!deleteTarget) {
             return;
         }
+        const target = deleteTarget;
         const ok = await runAction(
-            () => axiosInstance.delete(`${API_ENDPOINT}/${deleteTarget.ulid}`),
+            () => axiosInstance.delete(`${API_ENDPOINT}/${target.ulid}`),
             'fx.revaluation.delete_failed',
+            () => {
+                queryClient.removeQueries({
+                    queryKey: ['fx-revaluations', target.ulid],
+                });
+            },
         );
         if (ok) {
             setDeleteTarget(null);

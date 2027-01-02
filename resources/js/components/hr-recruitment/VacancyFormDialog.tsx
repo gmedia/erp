@@ -170,6 +170,7 @@ export function VacancyFormDialog({
                     value={form.branch_id}
                     onValueChange={(value) => set('branch_id', value)}
                     url="/api/branches"
+                    label={t('page.recruitment.branch')}
                     placeholder={t('page.recruitment.select_branch')}
                 />
             </div>
@@ -180,6 +181,7 @@ export function VacancyFormDialog({
                     value={form.department_id}
                     onValueChange={(value) => set('department_id', value)}
                     url="/api/departments"
+                    label={t('page.recruitment.department')}
                     placeholder={t('page.recruitment.select_department')}
                 />
             </div>
@@ -190,6 +192,7 @@ export function VacancyFormDialog({
                     value={form.position_id}
                     onValueChange={(value) => set('position_id', value)}
                     url="/api/positions"
+                    label={t('page.recruitment.position')}
                     placeholder={t('page.recruitment.select_position')}
                 />
             </div>

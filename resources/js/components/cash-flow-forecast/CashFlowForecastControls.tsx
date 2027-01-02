@@ -173,6 +173,7 @@ export function CashFlowForecastControls({
                             <ControlLabel k="column.branch" fallback="Branch" />
                             <AsyncSelect
                                 url="/api/branches"
+                                label={t('column.branch')}
                                 value={filters.branch}
                                 onValueChange={(branch) => onChange({ branch })}
                                 placeholder={branchPlaceholder}

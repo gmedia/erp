@@ -1040,8 +1040,14 @@ export default function PlmEcoPage() {
         mutationFn: async (ulid: string) => {
             await axios.delete(`${API}/${ulid}`);
         },
-        onSuccess: () => {
-            invalidateEco();
+        onSuccess: (_data, ulid) => {
+            void queryClient.invalidateQueries({ queryKey: ['plm-eco'] });
+            void queryClient.invalidateQueries({
+                queryKey: ['plm-eco-counts'],
+            });
+            queryClient.removeQueries({
+                queryKey: ['plm-eco-detail', ulid],
+            });
             toast.success(ui(t, 'toast.deleted'));
             setDeleteTarget(null);
         },

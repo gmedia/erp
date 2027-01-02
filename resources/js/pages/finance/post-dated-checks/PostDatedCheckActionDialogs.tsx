@@ -102,6 +102,7 @@ function PostDatedCheckBankDateDialog({
                             setError(null);
                         }}
                         url={BANK_ACCOUNT_URL}
+                        label={t(`${prefix}.bank_account`)}
                         labelFn={bankAccountLabel}
                         placeholder={t(`${prefix}.select_bank_account`)}
                         initialLabel={

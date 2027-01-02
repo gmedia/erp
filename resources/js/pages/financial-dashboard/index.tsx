@@ -111,6 +111,7 @@ export default function FinancialDashboard() {
                         </label>
                         <AsyncSelect
                             url="/api/branches"
+                            label={t('financialDashboard.branch_filter_label')}
                             placeholder={t('financialDashboard.all_branches')}
                             value={branchId?.toString() ?? ''}
                             onValueChange={handleBranchChange}

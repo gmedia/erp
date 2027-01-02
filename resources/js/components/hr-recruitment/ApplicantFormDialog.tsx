@@ -105,6 +105,7 @@ export function ApplicantFormDialog({
                     value={form.job_vacancy_id}
                     onValueChange={(value) => set('job_vacancy_id', value)}
                     url="/api/job-vacancies"
+                    label={t('page.recruitment.vacancy')}
                     placeholder={t('page.recruitment.select_vacancy')}
                     labelFn={(item: { title: string; code: string }) =>
                         `${item.code} - ${item.title}`

@@ -77,7 +77,9 @@ export function useSupportTicketMutations() {
             axios.delete(`${SUPPORT_TICKETS_ENDPOINT}/${ulid}`),
         onSuccess: async () => {
             toast.success(t('support_tickets.toast.deleted'));
-            await invalidateAll();
+            await queryClient.invalidateQueries({
+                queryKey: [...SUPPORT_TICKETS_QUERY_KEY, 'list'],
+            });
         },
         onError: (error) =>
             handleApiError(error, t('support_tickets.toast.failed')),

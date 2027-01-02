@@ -69,7 +69,9 @@ export function usePersonalDataIncidentMutations() {
             axios.delete(`${PERSONAL_DATA_INCIDENTS_ENDPOINT}/${ulid}`),
         onSuccess: async () => {
             toast.success(t('personal_data_incident.toast.deleted'));
-            await refresh();
+            await queryClient.invalidateQueries({
+                queryKey: [...PERSONAL_DATA_INCIDENTS_QUERY_KEY, 'list'],
+            });
         },
         onError: (error) =>
             handleApiError(error, t('personal_data_incident.toast.failed')),

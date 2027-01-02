@@ -150,6 +150,7 @@ export function PurchaseRfqAwardDialog({
                 <FinanceField label={t('purchase_rfq.ui.award.warehouse')}>
                     <AsyncSelect<WarehouseOption>
                         url="/api/warehouses"
+                        label={t('purchase_rfq.ui.award.warehouse')}
                         value={warehouseId}
                         placeholder={t(
                             'purchase_rfq.ui.award.select_warehouse',
