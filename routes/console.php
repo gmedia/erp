@@ -4,6 +4,7 @@ use App\Actions\AnomalyGuard\ScanFinancialAnomaliesAction;
 use App\Actions\Approvals\RepairMissingApprovalStepsAction;
 use App\Actions\AuditLog\PruneAuditLogAction;
 use App\Actions\PaymentGateway\PrunePaymentWebhookEventsAction;
+use App\Actions\RecurringDocuments\ExecuteRecurringDocumentAction;
 use App\Actions\RecurringJournals\ExecuteRecurringJournalAction;
 use App\Actions\SecurityLogs\PruneSecurityLogsAction;
 use App\Actions\Uploads\CleanupChunkedUploadsAction;
@@ -19,6 +20,8 @@ use App\Console\Commands\RunSubscriptionBillingCommand;
 use App\Console\Commands\RunSystemHealthChecks;
 use App\Console\Commands\SendPaymentRemindersCommand;
 use App\Models\PosAuthSession;
+use App\Models\RecurringDocument;
+use App\Models\RecurringDocumentRun;
 use App\Models\RecurringJournal;
 use App\Services\Pivot\DeliverScheduledPivotReportService;
 use Illuminate\Foundation\Inspiring;
@@ -65,6 +68,53 @@ Artisan::command('recurring-journals:execute', function () {
 })->purpose('Execute all due recurring journals');
 
 Schedule::command('recurring-journals:execute')->daily();
+
+// Dokumen berulang AR/AP (#2353): hanya jadwal aktif yang jatuh tempo <= hari ini.
+Artisan::command('recurring-documents:run', function () {
+    $dueDocuments = RecurringDocument::due()
+        ->orderBy('next_run_date')
+        ->orderBy('id')
+        ->get();
+
+    if ($dueDocuments->isEmpty()) {
+        $this->info('No recurring documents due for execution.');
+
+        return Command::SUCCESS;
+    }
+
+    $action = app(ExecuteRecurringDocumentAction::class);
+    $executed = 0;
+    $failed = 0;
+
+    foreach ($dueDocuments as $document) {
+        try {
+            $run = $action->execute($document);
+
+            if (in_array($run->status, [RecurringDocumentRun::STATUS_GENERATED, RecurringDocumentRun::STATUS_POSTED], true)) {
+                $executed++;
+                $this->line("  ✓ Generated: {$document->code} — {$document->name}");
+            } else {
+                $this->line("  - Skipped: {$document->code} — {$document->name} ({$run->status})");
+            }
+        } catch (Throwable $exception) {
+            $failed++;
+            $this->error("  ✗ Failed: {$document->code} — {$document->name} — {$exception->getMessage()}");
+            Log::error('Recurring document execution failed', [
+                'recurring_document_id' => $document->id,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    $this->info("Done. Executed: {$executed}, Failed: {$failed}");
+
+    return $failed > 0 ? Command::FAILURE : Command::SUCCESS;
+})->purpose('Execute all due recurring documents');
+
+Schedule::command('recurring-documents:run')
+    ->dailyAt('01:45')
+    ->withoutOverlapping()
+    ->name('run-recurring-documents');
 
 // Penagihan langganan berulang (T4A-PR2b, #1090): antrean harian, tanpa tumpang tindih.
 Schedule::command(RunSubscriptionBillingCommand::class)
