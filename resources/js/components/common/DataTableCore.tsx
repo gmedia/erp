@@ -20,6 +20,9 @@ import { CustomTableMeta } from '@/utils/columns';
 import {
     CellContext,
     ColumnDef,
+    OnChangeFn,
+    Row,
+    RowSelectionState,
     SortingState,
     VisibilityState,
     flexRender,
@@ -347,6 +350,13 @@ export interface DataTableProps<T> {
     mobileDetailLimit?: number;
     /** Latar kolom aksi sticky; `card` untuk tabel di dalam panel `bg-card`. */
     stickySurface?: StickySurface;
+    /** Kontrol seleksi baris dari luar; tanpa ini tabel memakai state internal. */
+    rowSelection?: RowSelectionState;
+    onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+    /** ID stabil per baris (mis. `${warehouse.id}:${product.id}`) agar seleksi tidak bergeser. */
+    getRowId?: (originalRow: T, index: number) => string;
+    /** Predikat baris yang boleh dipilih; default semua baris. */
+    enableRowSelection?: boolean | ((row: Row<T>) => boolean);
 }
 
 /**
@@ -398,6 +408,10 @@ export function DataTable<T>({
     mobileDetailLimit,
     stickySurface = 'background',
     edgeFade = true,
+    rowSelection: controlledRowSelection,
+    onRowSelectionChange,
+    getRowId,
+    enableRowSelection = true,
 }: Readonly<DataTableProps<T>>) {
     const { t } = useTranslation();
     const [sorting, setSorting] = React.useState<SortingState>(
@@ -405,7 +419,11 @@ export function DataTable<T>({
     );
     const [columnVisibility, setColumnVisibility] =
         React.useState<VisibilityState>(defaultColumnVisibility ?? {});
-    const [rowSelection, setRowSelection] = React.useState({});
+    const [internalRowSelection, setInternalRowSelection] =
+        React.useState<RowSelectionState>({});
+    const rowSelection = controlledRowSelection ?? internalRowSelection;
+    const setRowSelection: OnChangeFn<RowSelectionState> =
+        onRowSelectionChange ?? ((updater) => setInternalRowSelection(updater));
     const [searchValue, setSearchValue] = React.useState(filterValue);
     const [isFilterModalOpen, setIsFilterModalOpen] = React.useState(false);
     // Use the export hook
@@ -543,7 +561,8 @@ export function DataTable<T>({
         },
         onColumnVisibilityChange: setColumnVisibility,
         onRowSelectionChange: setRowSelection,
-        enableRowSelection: true,
+        enableRowSelection,
+        getRowId,
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: true,

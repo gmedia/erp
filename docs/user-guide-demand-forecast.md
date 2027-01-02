@@ -25,6 +25,23 @@ Laporan **Peramalan Permintaan** membantu perencanaan stok dan pembelian dengan 
 - Bila **Keyakinan** menunjukkan *Riwayat Kurang*, peramalan bernilai 0.00 dan sebaiknya gunakan titik pemesanan ulang atau keputusan manual.
 - Data hanya mencakup perusahaan aktif dan cabang yang boleh diakses pengguna. Gudang milik perusahaan atau cabang lain akan ditolak.
 
+## Membuat draf dokumen pengisian ulang
+
+1. Pada tabel laporan, centang baris yang memiliki **Saran Jumlah Reorder** lebih dari 0.
+2. Klik **Buat Dokumen Draf** di toolbar, lalu pilih target **Draf Permintaan Pembelian** atau **Draf RFQ**.
+3. Sesuaikan jumlah, cabang, gudang, departemen, pemasok (untuk RFQ), tanggal kebutuhan, dan catatan bila perlu.
+4. Setelah berhasil, gunakan tautan draf pada notifikasi untuk membuka dokumen. Dokumen selalu dibuat berstatus **draf** dan tidak otomatis disetujui atau diubah menjadi pesanan pembelian.
+5. Baris yang dipilih harus berasal dari satu cabang; rujukan gudang, produk, dan pemasok di luar cabang/perusahaan aktif ditolak.
+
+Untuk otomasi terjadwal, tersedia perintah CLI **opt-in** (tidak dijadwalkan otomatis) dengan kunci idempoten harian agar menjalankan ulang di hari yang sama tidak membuat draf ganda:
+
+```bash
+php artisan demand-forecast:generate-draft-replenishments \
+  --company=1 --branch=1 --target=purchase_request --dry-run
+```
+
+Hapus `--dry-run` untuk benar-benar membuat draf. Opsi lain: `--warehouse=`, `--days=30|60|90`, dan `--min-qty=`.
+
 ## Mengekspor laporan
 
 1. Terapkan filter yang diinginkan.

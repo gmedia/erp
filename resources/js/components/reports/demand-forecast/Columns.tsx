@@ -7,10 +7,15 @@ import {
 } from '@/components/common/ReportColumns';
 import { LabelText } from '@/components/common/TranslatedText';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { MobileColumnRole } from '@/types/table';
 import { createNumberColumn } from '@/utils/columns';
-import type { ColumnDef } from '@tanstack/react-table';
+import type {
+    CellContext,
+    ColumnDef,
+    HeaderContext,
+} from '@tanstack/react-table';
 
 export type DemandForecastReportItem = {
     product: {
@@ -96,8 +101,71 @@ function ConfidenceBadge({ value }: Readonly<{ value: string }>) {
     return <Badge variant={confidenceVariant(value)}>{label}</Badge>;
 }
 
-export const demandForecastReportColumns: ColumnDef<DemandForecastReportItem>[] =
-    [
+function ReplenishmentSelectAllHeader({
+    table,
+}: HeaderContext<DemandForecastReportItem, unknown>) {
+    const { t } = useTranslation();
+    const allSelected = table.getIsAllPageRowsSelected();
+    const someSelected = table.getIsSomePageRowsSelected();
+    const anySelectable = table
+        .getRowModel()
+        .rows.some((row) => row.getCanSelect());
+    let checked: boolean | 'indeterminate' = false;
+
+    if (allSelected) {
+        checked = true;
+    } else if (someSelected) {
+        checked = 'indeterminate';
+    }
+
+    return (
+        <Checkbox
+            checked={checked}
+            disabled={!anySelectable}
+            onCheckedChange={(value) =>
+                table.toggleAllPageRowsSelected(!!value)
+            }
+            aria-label={t('demand_forecast.replenishment.select_all')}
+            data-testid="select-all"
+        />
+    );
+}
+
+function ReplenishmentSelectRowCell({
+    row,
+}: CellContext<DemandForecastReportItem, unknown>) {
+    const { t } = useTranslation();
+    const selectable = row.getCanSelect();
+
+    return (
+        <Checkbox
+            checked={row.getIsSelected()}
+            disabled={!selectable}
+            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            aria-label={
+                selectable
+                    ? t('demand_forecast.replenishment.select_row')
+                    : t('demand_forecast.replenishment.not_selectable')
+            }
+            data-testid="select-row"
+        />
+    );
+}
+
+function createReplenishmentSelectColumn(): ColumnDef<DemandForecastReportItem> {
+    return {
+        id: 'select',
+        header: (context) => <ReplenishmentSelectAllHeader {...context} />,
+        cell: (context) => <ReplenishmentSelectRowCell {...context} />,
+        enableSorting: false,
+        enableHiding: false,
+    };
+}
+
+export function createDemandForecastReportColumns(
+    options: { withSelection?: boolean } = {},
+): ColumnDef<DemandForecastReportItem>[] {
+    const columns: ColumnDef<DemandForecastReportItem>[] = [
         createReportSummaryColumn<DemandForecastReportItem>({
             id: 'product_name',
             accessorKey: 'product.name',
@@ -156,3 +224,10 @@ export const demandForecastReportColumns: ColumnDef<DemandForecastReportItem>[] 
             ),
         },
     ];
+
+    return options.withSelection
+        ? [createReplenishmentSelectColumn(), ...columns]
+        : columns;
+}
+
+export const demandForecastReportColumns = createDemandForecastReportColumns();
