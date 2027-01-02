@@ -318,6 +318,48 @@ test('isolates tickets across branches for branch-scoped staff', function (): vo
     getJson("/api/support-tickets/{$ticketAUlid}")->assertOk();
 });
 
+test('rejects assignee outside company or branch and users without employee records', function (): void {
+    $world = supportTicketWorld();
+    $branchAStaff = supportTicketStaff($world['company'], $world['branch_a'], [
+        'support_ticket',
+        'support_ticket.create',
+        'support_ticket.manage',
+    ]);
+    $sameBranchUser = supportTicketStaff($world['company'], $world['branch_a'], ['support_ticket']);
+    $otherBranchUser = supportTicketStaff($world['company'], $world['branch_b'], ['support_ticket']);
+    $noEmployeeUser = User::factory()->create();
+    $allBranchesStaff = supportTicketStaff($world['company'], $world['branch_a'], [
+        'support_ticket',
+        'support_ticket.create',
+        'support_ticket.manage',
+        'view_all_branches',
+    ]);
+
+    Sanctum::actingAs($branchAStaff, ['*']);
+
+    foreach ([$noEmployeeUser, $otherBranchUser] as $assignee) {
+        postJson('/api/support-tickets', [
+            'subject' => 'Blocked assignee',
+            'description' => 'Assignee must be visible to the active company and branch.',
+            'assigned_to_user_id' => $assignee->id,
+        ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+    }
+
+    postJson('/api/support-tickets', [
+        'subject' => 'Same branch assignee',
+        'description' => 'Allowed.',
+        'assigned_to_user_id' => $sameBranchUser->id,
+    ])->assertCreated();
+
+    Sanctum::actingAs($allBranchesStaff, ['*']);
+
+    postJson('/api/support-tickets', [
+        'subject' => 'All branches assignee',
+        'description' => 'Allowed for view_all_branches.',
+        'assigned_to_user_id' => $otherBranchUser->id,
+    ])->assertCreated();
+});
+
 test('validates invoice and order customer consistency and auto-fills customer when omitted', function (): void {
     $world = supportTicketWorld();
     $otherCustomer = Customer::factory()->create(['company_id' => $world['company']->id, 'branch_id' => $world['branch_a']->id]);

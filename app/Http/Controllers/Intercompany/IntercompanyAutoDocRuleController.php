@@ -6,6 +6,7 @@ use App\Actions\Intercompany\MirrorCustomerInvoiceToSupplierBillAction;
 use App\Actions\Intercompany\MirrorPurchaseOrderToSalesOrderAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Intercompany\MirrorIntercompanyCustomerInvoiceRequest;
@@ -42,11 +43,13 @@ use Illuminate\Validation\ValidationException;
  */
 class IntercompanyAutoDocRuleController extends Controller
 {
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
         $scopeCompanyId = $this->scopeCompanyId($request);
+        $scopedBranchId = $this->resolveBranchScope(null);
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $search = $this->stringFilter($request, 'search');
 
@@ -54,6 +57,9 @@ class IntercompanyAutoDocRuleController extends Controller
             ->with(IntercompanyAutoDocRule::RESOURCE_RELATIONS)
             ->when($scopeCompanyId !== null, fn (Builder $query) => $query->where(function (Builder $inner) use ($scopeCompanyId): void {
                 $inner->where('buyer_company_id', $scopeCompanyId)->orWhere('seller_company_id', $scopeCompanyId);
+            }))
+            ->when($scopedBranchId !== null, fn (Builder $query) => $query->where(function (Builder $inner) use ($scopedBranchId): void {
+                $inner->where('buyer_branch_id', $scopedBranchId)->orWhere('seller_branch_id', $scopedBranchId);
             }))
             ->when($search !== null, function (Builder $query) use ($search): void {
                 $term = '%' . addcslashes($search, '%_\\') . '%';
@@ -72,6 +78,7 @@ class IntercompanyAutoDocRuleController extends Controller
     public function show(Request $request, IntercompanyAutoDocRule $intercompanyAutoDocRule): JsonResponse
     {
         $this->ensureVisible($request, $intercompanyAutoDocRule);
+        $this->ensureRuleInBranchScope($intercompanyAutoDocRule);
 
         return $this->present($intercompanyAutoDocRule);
     }
@@ -96,6 +103,7 @@ class IntercompanyAutoDocRuleController extends Controller
     public function update(Request $request, IntercompanyAutoDocRule $intercompanyAutoDocRule): JsonResponse
     {
         $this->ensureVisible($request, $intercompanyAutoDocRule);
+        $this->ensureRuleInBranchScope($intercompanyAutoDocRule);
         $this->ensurePayloadAllowed($request, $intercompanyAutoDocRule);
 
         $validated = $request->validate(SaveIntercompanyAutoDocRuleRequest::rulesFor(false));
@@ -113,6 +121,7 @@ class IntercompanyAutoDocRuleController extends Controller
     public function destroy(Request $request, IntercompanyAutoDocRule $intercompanyAutoDocRule): JsonResponse
     {
         $this->ensureVisible($request, $intercompanyAutoDocRule);
+        $this->ensureRuleInBranchScope($intercompanyAutoDocRule);
         $this->ensureCanAccessRuleCompanies($request, $intercompanyAutoDocRule);
 
         DB::transaction(function () use ($intercompanyAutoDocRule): void {
@@ -135,6 +144,7 @@ class IntercompanyAutoDocRuleController extends Controller
         MirrorPurchaseOrderToSalesOrderAction $action,
     ): JsonResponse {
         $this->ensureCanAccessRuleCompanies($request, $intercompanyAutoDocRule);
+        $this->ensureRuleInBranchScope($intercompanyAutoDocRule);
         $this->assertAutoGenerateEnabled($intercompanyAutoDocRule, 'so');
 
         $purchaseOrder = $this->findPurchaseOrderByUlid((string) $request->validated('purchase_order_ulid'));
@@ -142,6 +152,9 @@ class IntercompanyAutoDocRuleController extends Controller
         if ((int) $purchaseOrder->company_id !== (int) $intercompanyAutoDocRule->buyer_company_id) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
+
+        $warehouseBranchId = $purchaseOrder->warehouse()->value('branch_id');
+        $this->ensureSourceBranchInScope($warehouseBranchId !== null ? (int) $warehouseBranchId : null);
 
         if ((int) $purchaseOrder->supplier_id !== (int) $intercompanyAutoDocRule->buyer_supplier_id) {
             throw ApiErrorException::translated(422, 'intercompany_auto_doc.source_mismatch', 'intercompany_auto_doc.source_mismatch');
@@ -158,6 +171,7 @@ class IntercompanyAutoDocRuleController extends Controller
         MirrorCustomerInvoiceToSupplierBillAction $action,
     ): JsonResponse {
         $this->ensureCanAccessRuleCompanies($request, $intercompanyAutoDocRule);
+        $this->ensureRuleInBranchScope($intercompanyAutoDocRule);
         $this->assertAutoGenerateEnabled($intercompanyAutoDocRule, 'bill');
 
         $customerInvoice = $this->findCustomerInvoiceByUlid((string) $request->validated('customer_invoice_ulid'));
@@ -165,6 +179,8 @@ class IntercompanyAutoDocRuleController extends Controller
         if ((int) $customerInvoice->company_id !== (int) $intercompanyAutoDocRule->seller_company_id) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
+
+        $this->ensureSourceBranchInScope((int) $customerInvoice->branch_id);
 
         if ((int) $customerInvoice->customer_id !== (int) $intercompanyAutoDocRule->seller_customer_id) {
             throw ApiErrorException::translated(422, 'intercompany_auto_doc.source_mismatch', 'intercompany_auto_doc.source_mismatch');
@@ -208,6 +224,32 @@ class IntercompanyAutoDocRuleController extends Controller
             if (! $this->userCanAccessCompany($user, (int) $companyId)) {
                 throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
             }
+        }
+    }
+
+    private function ensureRuleInBranchScope(IntercompanyAutoDocRule $rule): void
+    {
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId === null) {
+            return;
+        }
+
+        if ((int) $rule->buyer_branch_id !== $scopedBranchId && (int) $rule->seller_branch_id !== $scopedBranchId) {
+            abort(404);
+        }
+    }
+
+    private function ensureSourceBranchInScope(?int $sourceBranchId): void
+    {
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId === null) {
+            return;
+        }
+
+        if ($sourceBranchId === null || $sourceBranchId !== $scopedBranchId) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
     }
 
@@ -271,6 +313,18 @@ class IntercompanyAutoDocRuleController extends Controller
         foreach ([$buyerCompanyId, $sellerCompanyId] as $companyId) {
             if ($companyId !== null && ! $this->userCanAccessCompany($user, $companyId)) {
                 throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+            }
+        }
+
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId !== null) {
+            foreach (['buyer_branch_id', 'seller_branch_id'] as $key) {
+                $branchId = $this->effectiveId($request, $key, $current);
+
+                if ($branchId !== null && $branchId !== $scopedBranchId) {
+                    throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+                }
             }
         }
 

@@ -11,6 +11,7 @@ use App\Http\Requests\Reports\ExportDemandForecastReportRequest;
 use App\Http\Requests\Reports\IndexDemandForecastReportRequest;
 use App\Http\Resources\Reports\DemandForecastReportCollection;
 use App\Models\Warehouse;
+use App\Services\Inventory\DemandForecastService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,6 +26,7 @@ class DemandForecastReportController extends Controller
     ): DemandForecastReportCollection {
         $companyId = $this->activeCompanyId($request);
         $this->ensureWarehouseInScope($request);
+        $this->ensureReferencesInScope($request, $companyId);
 
         $report = $action->report($request, $companyId);
         $paginator = $action->paginate($request, $report['rows']);
@@ -38,6 +40,7 @@ class DemandForecastReportController extends Controller
     ): JsonResponse {
         $companyId = $this->activeCompanyId($request);
         $this->ensureWarehouseInScope($request);
+        $this->ensureReferencesInScope($request, $companyId);
 
         return $action->execute($request, ['company_id' => $companyId]);
     }
@@ -69,5 +72,13 @@ class DemandForecastReportController extends Controller
         if ($warehouseBranchId === null || $warehouseBranchId !== $scopedBranchId) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
+    }
+
+    private function ensureReferencesInScope(Request $request, int $companyId): void
+    {
+        app(DemandForecastService::class)->assertReferencesVisibleToCompany(
+            $request->only(['product_id', 'product_category_id', 'category_id']),
+            $companyId,
+        );
     }
 }

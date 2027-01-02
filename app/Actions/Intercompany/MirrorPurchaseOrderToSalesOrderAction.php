@@ -60,6 +60,8 @@ class MirrorPurchaseOrderToSalesOrderAction
                     'intercompany_auto_doc.seller_branch_required',
                 );
 
+                $this->assertItemsVisibleToCompany($po->items, $sellerCompanyId);
+
                 $orderDate = $po->order_date;
                 $currency = strtoupper((string) ($po->currency ?: 'IDR'));
                 $subtotal = $this->money($po->subtotal);

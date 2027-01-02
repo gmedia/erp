@@ -294,6 +294,57 @@ test('enforces branch isolation for branch-scoped operators', function () {
     ])->assertNotFound();
 });
 
+test('rejects assignee from another branch for branch-scoped operators', function () {
+    $employeeA2 = companyEmployee($this->companyA, $this->branchA2);
+    $operator = scheduleUser($this->companyA, [
+        'asset_maintenance_schedule',
+        'asset_maintenance_schedule.create',
+        'asset_maintenance_schedule.edit',
+    ], $this->branchA1);
+
+    Sanctum::actingAs($operator);
+
+    postJson('/api/asset-maintenance-schedules', [
+        'asset_id' => $this->assetA1->id,
+        'title' => 'Cross Branch Assignee',
+        'maintenance_type' => 'preventive',
+        'frequency' => 'monthly',
+        'next_due_date' => '2027-07-01',
+        'assigned_to_employee_id' => $employeeA2->id,
+    ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $created = postJson('/api/asset-maintenance-schedules', [
+        'asset_id' => $this->assetA1->id,
+        'title' => 'Same Branch Assignee',
+        'maintenance_type' => 'preventive',
+        'frequency' => 'monthly',
+        'next_due_date' => '2027-07-01',
+        'assigned_to_employee_id' => $this->employeeA1->id,
+    ])->assertCreated();
+
+    $scheduleUlid = (string) $created->json('data.ulid');
+
+    putJson("/api/asset-maintenance-schedules/{$scheduleUlid}", [
+        'assigned_to_employee_id' => $employeeA2->id,
+    ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $allBranches = scheduleUser($this->companyA, [
+        'asset_maintenance_schedule',
+        'asset_maintenance_schedule.create',
+        'view_all_branches',
+    ], $this->branchA1);
+    Sanctum::actingAs($allBranches);
+
+    postJson('/api/asset-maintenance-schedules', [
+        'asset_id' => $this->assetA1->id,
+        'title' => 'All Branches Assignee',
+        'maintenance_type' => 'preventive',
+        'frequency' => 'monthly',
+        'next_due_date' => '2027-07-01',
+        'assigned_to_employee_id' => $employeeA2->id,
+    ])->assertCreated();
+});
+
 test('generator is idempotent, avoids month overflow, handles all frequencies, and notifies assignee', function () {
     $monthlyJan31 = AssetMaintenanceSchedule::factory()->create([
         'company_id' => $this->companyA->id,

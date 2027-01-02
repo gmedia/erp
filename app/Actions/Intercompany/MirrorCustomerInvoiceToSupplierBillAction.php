@@ -59,6 +59,8 @@ class MirrorCustomerInvoiceToSupplierBillAction
                     'intercompany_auto_doc.buyer_branch_required',
                 );
 
+                $this->assertItemsVisibleToCompany($invoice->items, $buyerCompanyId);
+
                 $billDate = $invoice->invoice_date;
                 $dueDate = $invoice->due_date;
                 $currency = strtoupper((string) ($invoice->currency ?: 'IDR'));

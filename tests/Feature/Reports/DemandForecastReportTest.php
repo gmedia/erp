@@ -354,7 +354,13 @@ test('it enforces company and branch isolation and rejects foreign warehouses', 
     $warehouseA2 = Warehouse::factory()->create(['branch_id' => $branchA2->id, 'name' => 'Gudang A2', 'code' => 'WH-A2']);
     $warehouseB = Warehouse::factory()->create(['branch_id' => $branchB->id, 'name' => 'Gudang B', 'code' => 'WH-B']);
     $category = ProductCategory::factory()->create(['name' => 'Kategori']);
-    $product = Product::factory()->create(['code' => 'P-ISO', 'name' => 'Produk Isolasi', 'product_category_id' => $category->id]);
+    $product = Product::factory()->create([
+        'branch_id' => null,
+        'code' => 'P-ISO',
+        'name' => 'Produk Isolasi',
+        'product_category_id' => $category->id,
+    ]);
+    $product->forceFill(['company_id' => null])->save();
     $asOf = Carbon::parse('2026-06-15 10:00:00');
 
     foreach ([$warehouseA1, $warehouseA2, $warehouseB] as $warehouse) {
@@ -503,4 +509,81 @@ test('it validates horizon and lookback options', function () {
     $this->getJson('/api/reports/demand-forecast?lookback_days=45')
         ->assertUnprocessable()
         ->assertJsonValidationErrors('lookback_days');
+});
+
+test('it rejects foreign-company products and categories and allows global rows', function () {
+    $companyA = Company::factory()->create(['is_default' => true, 'name' => 'Perusahaan A']);
+    $companyB = Company::factory()->create(['name' => 'Perusahaan B']);
+    $branchA = Branch::factory()->create(['company_id' => $companyA->id, 'name' => 'Cabang A']);
+    $branchB = Branch::factory()->create(['company_id' => $companyB->id, 'name' => 'Cabang B']);
+    $warehouseA = Warehouse::factory()->create([
+        'company_id' => $companyA->id,
+        'branch_id' => $branchA->id,
+        'name' => 'Gudang A',
+        'code' => 'WH-A',
+    ]);
+
+    $categoryA = ProductCategory::factory()->create(['company_id' => $companyA->id, 'name' => 'Kategori A']);
+    $categoryB = ProductCategory::factory()->create(['company_id' => $companyB->id, 'name' => 'Kategori B']);
+    $categoryGlobal = ProductCategory::factory()->create(['company_id' => null, 'name' => 'Kategori Global']);
+
+    $productA = Product::factory()->create([
+        'company_id' => $companyA->id,
+        'branch_id' => $branchA->id,
+        'product_category_id' => $categoryA->id,
+        'code' => 'PA-OWN',
+        'name' => 'Produk Sendiri',
+    ]);
+    $productB = Product::factory()->create([
+        'company_id' => $companyB->id,
+        'branch_id' => $branchB->id,
+        'product_category_id' => $categoryB->id,
+        'code' => 'PB-FOREIGN',
+        'name' => 'Produk Asing',
+    ]);
+    $globalProduct = Product::factory()->create([
+        'branch_id' => null,
+        'product_category_id' => $categoryGlobal->id,
+        'code' => 'PG-GLOBAL',
+        'name' => 'Produk Global',
+    ]);
+    $globalProduct->forceFill(['company_id' => null])->save();
+
+    Sanctum::actingAs(createCompanyUser($companyA, ['stock_monitor']), ['*']);
+
+    $this->getJson("/api/reports/demand-forecast?warehouse_id={$warehouseA->id}&product_id={$productB->id}")
+        ->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $this->getJson("/api/reports/demand-forecast/export?warehouse_id={$warehouseA->id}&product_id={$productB->id}")
+        ->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $this->getJson("/api/reports/demand-forecast?warehouse_id={$warehouseA->id}&product_category_id={$categoryB->id}")
+        ->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $this->getJson("/api/reports/demand-forecast?warehouse_id={$warehouseA->id}&category_id={$categoryB->id}")
+        ->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    $this->getJson("/api/reports/demand-forecast?warehouse_id={$warehouseA->id}&product_id={$productA->id}")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.product.code', 'PA-OWN');
+
+    $this->getJson("/api/reports/demand-forecast?warehouse_id={$warehouseA->id}&product_id={$globalProduct->id}&product_category_id={$categoryGlobal->id}")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.product.code', 'PG-GLOBAL')
+        ->assertJsonPath('data.0.product.category.name', 'Kategori Global');
+
+    // Defense-in-depth: foreign product is never emitted by the service even without controller validation.
+    $serviceRows = app(DemandForecastService::class)->forecast([
+        'company_id' => $companyA->id,
+        'warehouse_id' => $warehouseA->id,
+        'product_id' => $productB->id,
+    ])['rows'];
+
+    expect($serviceRows)->toBe([]);
 });

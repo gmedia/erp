@@ -9,6 +9,7 @@ use App\Actions\BlanketAgreements\DeleteBlanketAgreementAction;
 use App\Actions\BlanketAgreements\IndexBlanketAgreementsAction;
 use App\Actions\BlanketAgreements\ReleaseBlanketAgreementAction;
 use App\Actions\BlanketAgreements\UpdateBlanketPurchaseAgreementAction;
+use App\Http\Controllers\Concerns\AssertsBranchReferenceScope;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
@@ -23,8 +24,10 @@ use App\Http\Resources\BlanketAgreements\BlanketPurchaseAgreementResource;
 use App\Models\BlanketPurchaseAgreement;
 use App\Models\Product;
 use App\Models\Supplier;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * API Blanket Purchase Agreements / Blanket PO & Supplier Contracts (#2304).
@@ -34,10 +37,13 @@ use Illuminate\Http\Request;
  */
 class BlanketPurchaseAgreementController extends Controller
 {
+    use AssertsBranchReferenceScope;
     use EnforcesBranchRecordScope;
     use LoadsResourceRelations;
     use ResolvesBranchScope;
-    use ResolvesCompanyScope;
+    use ResolvesCompanyScope {
+        getMiddleware as protected companyScopeMiddleware;
+    }
 
     public function index(IndexBlanketAgreementRequest $request, IndexBlanketAgreementsAction $action): JsonResponse
     {
@@ -95,6 +101,26 @@ class BlanketPurchaseAgreementController extends Controller
         $action->execute($blanketAgreement);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [
+            ...$this->companyScopeMiddleware(),
+            [
+                'middleware' => function (Request $request, Closure $next): Response {
+                    if (! $request->isMethodSafe()) {
+                        $this->ensurePayloadInBranchScope($request);
+                    }
+
+                    return $next($request);
+                },
+                'options' => [],
+            ],
+        ];
     }
 
     public function activate(
@@ -177,5 +203,24 @@ class BlanketPurchaseAgreementController extends Controller
             'supplier_id' => Supplier::class,
             'items.*.product_id' => Product::class,
         ];
+    }
+
+    private function ensurePayloadInBranchScope(Request $request): void
+    {
+        $branchId = $this->resolveBranchScope(null);
+
+        if ($branchId === null) {
+            return;
+        }
+
+        $payload = $request->all();
+
+        $this->assertReferenceInBranchScope($payload['supplier_id'] ?? null, Supplier::class, $branchId);
+
+        foreach ((array) ($payload['items'] ?? []) as $item) {
+            if (is_array($item)) {
+                $this->assertReferenceInBranchScope($item['product_id'] ?? null, Product::class, $branchId);
+            }
+        }
     }
 }

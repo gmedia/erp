@@ -219,20 +219,39 @@ class SupportTicketController extends Controller
             return;
         }
 
-        $user = User::query()->whereKey($assigneeId)->with('employee:id,user_id')->first();
+        $user = User::query()
+            ->whereKey($assigneeId)
+            ->with(['employee:id,user_id', 'employee.currentEmployment:id,employee_id,branch_id'])
+            ->first();
 
-        if ($user === null || $user->employee === null) {
+        if ($user === null) {
             return;
+        }
+
+        $employee = $user->employee;
+
+        if ($employee === null) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
 
         $companyId = $this->activeCompanyId($request);
         $inCompany = Employee::query()
-            ->whereKey($user->employee->id)
+            ->whereKey($employee->id)
             ->tap(fn (Builder $q) => EmployeeCompanyQueryScope::apply($q, $companyId))
             ->exists();
 
         if (! $inCompany) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
+
+        $allowedBranchId = $this->resolveBranchScope(null);
+
+        if ($allowedBranchId !== null) {
+            $employeeBranchId = $employee->currentEmployment?->branch_id;
+
+            if ($employeeBranchId === null || (int) $employeeBranchId !== $allowedBranchId) {
+                throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+            }
         }
     }
 

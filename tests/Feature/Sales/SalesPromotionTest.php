@@ -1044,6 +1044,94 @@ test('validasi input promo menolak persen di atas 100, jendela terbalik, dan tar
     ]))->assertUnprocessable()->assertJsonValidationErrors(['targets']);
 });
 
+test('promosi global menolak riwayat redemption untuk pengguna terbatas cabang', function () {
+    $company = spCompany();
+    $branchA1 = spBranch($company);
+    $branchA2 = spBranch($company);
+    $branchUser = spBranchUser($branchA1);
+    $allBranchUser = CreatesBranchScopedUser::make($branchA1->id, SP_PERMISSIONS, ['view_all_branches']);
+    $customerA1 = spCustomer($company, $branchA1);
+    $customerA2 = spCustomer($company, $branchA2);
+
+    $globalPromo = spPromo($company, ['branch_id' => null, 'code' => 'PROMO-GLOBAL']);
+    $branchPromo = spPromo($company, ['branch_id' => $branchA1->id, 'code' => 'PROMO-CABANG-A1']);
+
+    Sanctum::actingAs(spCompanyUser($company), ['*']);
+    postJson("/api/sales-promotions/{$globalPromo->ulid}/redeem", [
+        'customer_id' => $customerA2->id,
+        'subtotal' => '100000',
+    ])->assertCreated();
+    postJson("/api/sales-promotions/{$branchPromo->ulid}/redeem", [
+        'customer_id' => $customerA1->id,
+        'subtotal' => '100000',
+    ])->assertCreated();
+
+    Sanctum::actingAs($branchUser, ['*']);
+    getJson("/api/sales-promotions/{$globalPromo->ulid}/redemptions")
+        ->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+    getJson("/api/sales-promotions/{$branchPromo->ulid}/redemptions")
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
+
+    Sanctum::actingAs($allBranchUser, ['*']);
+    getJson("/api/sales-promotions/{$globalPromo->ulid}/redemptions")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.customer.name', $customerA2->name);
+});
+
+test('promosi menolak rujukan pelanggan dan produk cabang lain untuk pengguna terbatas cabang', function () {
+    $company = spCompany();
+    $branchA1 = spBranch($company);
+    $branchA2 = spBranch($company);
+    $branchUser = spBranchUser($branchA1);
+    $promo = spPromo($company, ['branch_id' => $branchA1->id, 'code' => 'PROMO-BRANCH-A1']);
+
+    $customerA1 = spCustomer($company, $branchA1);
+    $customerA2 = spCustomer($company, $branchA2);
+    $productA1 = spProduct($company, $branchA1);
+    $productA2 = spProduct($company, $branchA2);
+    $globalProduct = spProduct($company, null);
+
+    Sanctum::actingAs($branchUser, ['*']);
+
+    postJson('/api/sales-promotions/evaluate', [
+        'customer_id' => $customerA2->id,
+        'subtotal' => '100000',
+    ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    postJson('/api/sales-promotions/evaluate', [
+        'items' => [['product_id' => $productA2->id, 'subtotal' => '100000']],
+    ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    postJson("/api/sales-promotions/{$promo->ulid}/redeem", [
+        'customer_id' => $customerA2->id,
+        'subtotal' => '100000',
+    ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    postJson("/api/sales-promotions/{$promo->ulid}/redeem", [
+        'items' => [['product_id' => $productA2->id, 'subtotal' => '100000']],
+    ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    postJson('/api/sales-promotions', spPayload([
+        'code' => 'PROMO-TARGET-BRANCH-LAIN',
+        'applies_to' => 'product',
+        'targets' => [['target_type' => 'product', 'target_id' => $productA2->id]],
+    ]))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    postJson('/api/sales-promotions/evaluate', [
+        'customer_id' => $customerA1->id,
+        'items' => [['product_id' => $globalProduct->id, 'subtotal' => '100000']],
+    ])->assertOk();
+
+    postJson('/api/sales-promotions', spPayload([
+        'code' => 'PROMO-TARGET-BRANCH-SENDIRI',
+        'applies_to' => 'product',
+        'targets' => [['target_type' => 'product', 'target_id' => $productA1->id]],
+    ]))->assertCreated();
+});
+
 test('evaluate memuat hitungan redemption per pelanggan dengan jumlah query terbatas', function () {
     $company = spCompany();
     $branch = spBranch($company);

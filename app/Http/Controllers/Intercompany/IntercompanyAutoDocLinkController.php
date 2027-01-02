@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Intercompany;
 
 use App\Domain\Company\CompanyScopeResolver;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Models\CustomerInvoice;
@@ -23,11 +24,13 @@ use Illuminate\Support\Collection;
  */
 class IntercompanyAutoDocLinkController extends Controller
 {
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
         $scopeCompanyId = $this->scopeCompanyId($request);
+        $scopedBranchId = $this->resolveBranchScope(null);
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $sourceType = $this->stringFilter($request, 'source_type');
         $targetType = $this->stringFilter($request, 'target_type');
@@ -42,6 +45,9 @@ class IntercompanyAutoDocLinkController extends Controller
             ->when($scopeCompanyId !== null, fn (Builder $query) => $query->where(function (Builder $inner) use ($scopeCompanyId): void {
                 $inner->where('source_company_id', $scopeCompanyId)->orWhere('target_company_id', $scopeCompanyId);
             }))
+            ->when($scopedBranchId !== null, fn (Builder $query) => $query->whereHas('rule', fn (Builder $rule) => $rule->where(function (Builder $inner) use ($scopedBranchId): void {
+                $inner->where('buyer_branch_id', $scopedBranchId)->orWhere('seller_branch_id', $scopedBranchId);
+            })))
             ->when($sourceType !== null, fn (Builder $query) => $query->where('source_type', $sourceType))
             ->when($targetType !== null, fn (Builder $query) => $query->where('target_type', $targetType))
             ->when($ruleUlid !== null, function (Builder $query) use ($ruleUlid): void {

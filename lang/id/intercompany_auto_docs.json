@@ -12,6 +12,8 @@
     "intercompany_auto_doc.buyer_branch_required": "Pilih cabang pembeli atau buat cabang untuk perusahaan pembeli terlebih dahulu.",
     "intercompany_auto_doc.purchase_order_not_found": "Pesanan pembelian yang dipilih tidak ditemukan.",
     "intercompany_auto_doc.customer_invoice_not_found": "Faktur pelanggan yang dipilih tidak ditemukan.",
+    "intercompany_auto_doc.product_not_visible": "Satu atau lebih produk tidak tersedia untuk perusahaan tujuan.",
+    "intercompany_auto_doc.unit_not_visible": "Satu atau lebih satuan tidak tersedia untuk perusahaan tujuan.",
     "intercompany_auto_docs.title": "Dokumen Otomatis Antar Perusahaan",
     "intercompany_auto_docs.description": "Aturan pairing opt-in untuk mencerminkan pesanan pembelian menjadi draft pesanan penjualan dan faktur pelanggan menjadi draft tagihan pemasok.",
     "intercompany_auto_docs.tab.rules": "Aturan Pairing",
