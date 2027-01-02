@@ -24,6 +24,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $assigned_to_user_id
  * @property int|null $created_by_user_id
  * @property int|null $portal_account_id
+ * @property int|null $assignment_rule_id
+ * @property int $escalation_level
+ * @property Carbon|null $escalated_at
  * @property string $subject
  * @property string $description
  * @property string $category
@@ -44,6 +47,8 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $assignee
  * @property-read User|null $creator
  * @property-read PortalAccount|null $portalAccount
+ * @property-read SupportTicketAssignmentRule|null $assignmentRule
+ * @property-read Collection<int, SupportTicketEscalation> $escalations
  * @property-read Collection<int, SupportTicketComment> $comments
  * @property-read Collection<int, SupportTicketComment> $publicComments
  *
@@ -175,6 +180,7 @@ class SupportTicket extends Model
         'assignee:id,name',
         'creator:id,name',
         'portalAccount:id,name,email',
+        'assignmentRule:id,ulid,name',
     ];
 
     /** @var list<string> */
@@ -195,6 +201,9 @@ class SupportTicket extends Model
         'assigned_to_user_id',
         'created_by_user_id',
         'portal_account_id',
+        'assignment_rule_id',
+        'escalation_level',
+        'escalated_at',
         'subject',
         'description',
         'category',
@@ -216,6 +225,9 @@ class SupportTicket extends Model
         'assigned_to_user_id' => 'integer',
         'created_by_user_id' => 'integer',
         'portal_account_id' => 'integer',
+        'assignment_rule_id' => 'integer',
+        'escalation_level' => 'integer',
+        'escalated_at' => 'datetime',
         'first_response_due_at' => 'datetime',
         'resolution_due_at' => 'datetime',
         'first_responded_at' => 'datetime',
@@ -395,6 +407,16 @@ class SupportTicket extends Model
     public function portalAccount(): BelongsTo
     {
         return $this->belongsTo(PortalAccount::class);
+    }
+
+    public function assignmentRule(): BelongsTo
+    {
+        return $this->belongsTo(SupportTicketAssignmentRule::class, 'assignment_rule_id');
+    }
+
+    public function escalations(): HasMany
+    {
+        return $this->hasMany(SupportTicketEscalation::class)->orderBy('id');
     }
 
     public function comments(): HasMany

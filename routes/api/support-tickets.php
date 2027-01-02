@@ -1,10 +1,24 @@
 <?php
 
+use App\Http\Controllers\SupportTicketAssignmentRuleController;
 use App\Http\Controllers\SupportTicketController;
+use App\Http\Controllers\SupportTicketEscalationController;
 use Illuminate\Support\Facades\Route;
 
-// Customer support tickets (#2291). Public route parameter uses ULID only.
+// Customer support tickets (#2291), routing rules and SLA escalations (#2361).
+// Public route parameters use ULID only.
 Route::middleware('permission:support_ticket,true')->prefix('support-tickets')->group(function () {
+    Route::middleware('permission:support_ticket.manage_routing,true')->prefix('assignment-rules')->group(function () {
+        Route::get('/', [SupportTicketAssignmentRuleController::class, 'index']);
+        Route::post('/', [SupportTicketAssignmentRuleController::class, 'store']);
+        Route::get('{assignmentRule}', [SupportTicketAssignmentRuleController::class, 'show']);
+        Route::put('{assignmentRule}', [SupportTicketAssignmentRuleController::class, 'update']);
+        Route::delete('{assignmentRule}', [SupportTicketAssignmentRuleController::class, 'destroy']);
+    });
+
+    Route::get('escalations', [SupportTicketEscalationController::class, 'index'])
+        ->middleware('permission:support_ticket.view_escalations,true');
+
     Route::get('/', [SupportTicketController::class, 'index']);
     Route::get('{supportTicket}', [SupportTicketController::class, 'show']);
 

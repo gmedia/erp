@@ -1073,8 +1073,11 @@ Kunci pesan ada di `lang/{en,id}/budgets.json` (`budgets.error.*` dan `budgets.w
 | `support_ticket.only_open_deletable` | 422 | `DELETE /api/support-tickets/{supportTicket}` | Only open support tickets can be deleted. |
 | `support_ticket.invalid_transition` | 422 | `POST /api/support-tickets/{supportTicket}/transition` | Cannot transition support ticket from ":from" to ":to". |
 | `support_ticket.closed` | 422 | `PUT /api/support-tickets/{supportTicket}`, `POST /api/support-tickets/{supportTicket}/comments`, `POST /api/portal/v1/customer/support-tickets/{supportTicketUlid}/comments` | Closed support tickets cannot be modified or replied to. |
+| `support_ticket.routing_rule_in_use` | 422 | `DELETE /api/support-tickets/assignment-rules/{assignmentRule}` | This routing rule is still used by support tickets and cannot be deleted. |
 
 Kunci pesan ada di `lang/{en,id}/support_tickets.json` (`support_ticket.error.*`).
+
+Aturan routing (`/api/support-tickets/assignment-rules`) dan riwayat eskalasi (`/api/support-tickets/escalations`) memakai ULID; rujukan pengguna perusahaan asing ditolak `403 company.scope_forbidden` sebelum validasi, record cabang lain `404`.
 
 ## Purchase RFQ & perbandingan penawaran (#2300)
 
