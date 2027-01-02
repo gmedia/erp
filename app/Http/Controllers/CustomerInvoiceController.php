@@ -36,6 +36,7 @@ use App\Models\DeliveryOrderItem;
 use App\Models\Product;
 use App\Models\SalesOrderItem;
 use App\Models\TaxGroup;
+use App\Models\TaxRule;
 use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -277,7 +278,7 @@ class CustomerInvoiceController extends Controller
     {
         return [
             'customer', 'branch', 'department', 'fiscalYear', 'creator', 'sender',
-            'items.product', 'items.account', 'items.unit',
+            'items.product', 'items.account', 'items.unit', 'items.taxRule',
         ];
     }
 
@@ -289,6 +290,7 @@ class CustomerInvoiceController extends Controller
             'items.*.product_id' => Product::class,
             'items.*.sales_order_item_id' => SalesOrderItem::class,
             'items.*.delivery_order_item_id' => DeliveryOrderItem::class,
+            'items.*.tax_rule_id' => TaxRule::class,
         ];
     }
 }

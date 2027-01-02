@@ -36,6 +36,7 @@ class UpdateCustomerInvoiceRequest extends AbstractCustomerInvoiceRequest
             $this->validatePostedDocumentLock($validator, $document);
             // B5: PUT tanpa currency memakai mata uang tersimpan (IDR tidak boleh kurs selain 1).
             $this->validateDocumentExchangeRate($validator, $document?->currency);
+            $this->validateItemTaxRules($validator);
         });
     }
 

@@ -12,6 +12,7 @@ import {
     ItemProductUnitFields,
 } from '@/components/common/ItemFormDialog';
 import { ItemPricingFields } from '@/components/common/ItemPricingFields';
+import { TaxRuleSelectField } from '@/components/common/TaxRuleSelectField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
 import { type CustomerInvoiceItemFormData } from '@/types/customer-invoice';
@@ -57,6 +58,7 @@ export function CustomerInvoiceItemFormDialog({
     });
 
     useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
+    const selectedTaxRuleId = form.watch('tax_rule_id');
 
     return (
         <ItemFormDialogShell
@@ -75,7 +77,7 @@ export function CustomerInvoiceItemFormDialog({
                 unitInitialId={defaultValues.unit_id}
                 unitInitialLabel={defaultValues.unit_label}
             />
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <ItemAccountSelectField
                     form={form}
                     open={open}
@@ -92,8 +94,12 @@ export function CustomerInvoiceItemFormDialog({
                         'Enter description',
                     )}
                 />
+                <TaxRuleSelectField
+                    direction="sales"
+                    initialLabel={defaultValues.tax_rule_label}
+                />
             </div>
-            <ItemPricingFields />
+            <ItemPricingFields disableTaxPercent={Boolean(selectedTaxRuleId)} />
             <ItemNotesField />
         </ItemFormDialogShell>
     );

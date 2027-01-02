@@ -78,6 +78,14 @@ class TaxRuleController extends Controller
             $query->where('tax_type', '!=', $request->query('exclude_tax_type'));
         }
 
+        if ($request->filled('is_u6_approved') && is_scalar($request->query('is_u6_approved'))) {
+            $query->when(
+                $request->boolean('is_u6_approved'),
+                fn ($inner) => $inner->whereNotNull('consultant_approved_at'),
+                fn ($inner) => $inner->whereNull('consultant_approved_at'),
+            );
+        }
+
         return TaxRuleResource::collection($query->paginate($this->taxMasterPerPage($request)))->response();
     }
 

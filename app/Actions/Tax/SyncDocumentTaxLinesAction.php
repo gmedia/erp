@@ -80,7 +80,7 @@ class SyncDocumentTaxLinesAction
                 // nilai komersial bersih (pra-PPN); itulah basis untuk PPh pada fase 2.
                 $netCommercialBase = $commercialInput;
 
-                foreach ($vatRules as $rule) {
+                foreach ($this->vatRulesForItem($item, $vatRules) as $rule) {
                     $line = $this->persistLine($document, $rule, $item, $commercialInput, $taxExchangeRate);
                     $lines->push($line);
 
@@ -146,6 +146,25 @@ class SyncDocumentTaxLinesAction
 
         return $this->taxRuleLookup->activeRulesFor($taxGroupId, $date)
             ->reject(fn (TaxRule $rule): bool => $rule->tax_type === $excludedTaxType);
+    }
+
+    /**
+     * Baris dengan `tax_rule_id` eksplisit hanya memakai aturan tersebut, bukan semua aturan PPN grup.
+     *
+     * @param  EloquentCollection<int, TaxRule>  $vatRules
+     * @return EloquentCollection<int, TaxRule>
+     */
+    private function vatRulesForItem(
+        PurchaseOrderItem|SupplierBillItem|CustomerInvoiceItem|CreditNoteItem $item,
+        EloquentCollection $vatRules,
+    ): EloquentCollection {
+        $taxRuleId = $item->getAttribute('tax_rule_id');
+
+        if ($taxRuleId === null) {
+            return $vatRules;
+        }
+
+        return $vatRules->where('id', (int) $taxRuleId)->values();
     }
 
     private function persistLine(

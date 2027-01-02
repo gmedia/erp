@@ -1,5 +1,13 @@
 {
     "customer_invoices.line_quantity_exceeds_billable": "The quantity of :item is more than what can still be billed on the sales order. The maximum for this invoice is :max.",
     "customer_invoices.line_source_mismatch": "This line no longer matches the sales order or delivery order stored on this invoice. Reload the invoice and try again.",
-    "customer_invoices.tax_rule_not_effective": "The tax group of this invoice has no active VAT rule on :date. Extend or activate the rule, change the invoice date, or set the line tax to 0%."
+    "customer_invoices.tax_rule_not_effective": "The tax group of this invoice has no active VAT rule on :date. Extend or activate the rule, change the invoice date, or set the line tax to 0%.",
+    "customer_invoices.tax_rule": "Tax Rule",
+    "customer_invoices.tax_rule_placeholder": "Select tax rule (optional)",
+    "customer_invoices.tax_rule_manual": "None (manual Tax %)",
+    "customer_invoices.dpp_amount": "DPP",
+    "customer_invoices.tax_amount": "Tax Amount",
+    "customer_invoices.tax_rule_u6_required": "The selected tax rule has not passed U6 consultant approval.",
+    "customer_invoices.tax_rule_direction_invalid": "The selected tax rule is not an output VAT rule for sales invoices.",
+    "customer_invoices.tax_rule_company_invalid": "The selected tax rule belongs to another company."
 }

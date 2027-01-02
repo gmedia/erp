@@ -3,6 +3,7 @@
 namespace App\Http\Resources\CustomerInvoices;
 
 use App\Http\Resources\Concerns\BuildsProductUnitItemResourceData;
+use App\Http\Resources\Concerns\BuildsTaxRuleItemResourceData;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
@@ -19,6 +20,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class CustomerInvoiceResource extends JsonResource
 {
     use BuildsProductUnitItemResourceData;
+    use BuildsTaxRuleItemResourceData;
 
     public function toArray($request): array
     {
@@ -50,6 +52,7 @@ class CustomerInvoiceResource extends JsonResource
                     'unit_price' => (string) $item->unit_price,
                     'discount_percent' => (string) $item->discount_percent,
                     'tax_percent' => (string) $item->tax_percent,
+                    ...$this->taxRuleItemResourceData($item),
                     'line_total' => (string) $item->line_total,
                     'sales_order_item_id' => $item->sales_order_item_id,
                     'delivery_order_item_id' => $item->delivery_order_item_id,

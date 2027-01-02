@@ -51,6 +51,36 @@ function createCustomerInvoiceItemColumns(
             header: translate('column.description', 'Description'),
             render: (item) => item.description || '-',
         },
+        {
+            key: 'tax_rule',
+            header: translate('customer_invoices.tax_rule', 'Tax Rule'),
+            render: (item) =>
+                item.tax_rule ? (
+                    <div>
+                        <div>{item.tax_rule.code}</div>
+                        {item.dpp_amount && (
+                            <div className="text-xs text-muted-foreground">
+                                {translate(
+                                    'customer_invoices.dpp_amount',
+                                    'DPP',
+                                )}
+                                : {formatAmount(item.dpp_amount)}
+                            </div>
+                        )}
+                        {item.tax_amount && (
+                            <div className="text-xs text-muted-foreground">
+                                {translate(
+                                    'customer_invoices.tax_amount',
+                                    'Tax Amount',
+                                )}
+                                : {formatAmount(item.tax_amount)}
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    '-'
+                ),
+        },
         ...createPricingColumns<CustomerInvoiceItem>(formatAmount, translate),
     ];
 }

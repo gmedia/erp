@@ -1,5 +1,6 @@
 import type { DocumentAttachment } from './document-attachment';
 import { BaseEntity, DocumentParty, SimpleEntity } from './entity';
+import { type TaxRuleSummary } from './tax';
 
 export type CustomerInvoiceStatus =
     | 'draft'
@@ -21,6 +22,11 @@ export interface CustomerInvoiceItem {
     unit_price: string;
     discount_percent: string;
     tax_percent: string;
+    tax_rule_id?: number | null;
+    tax_rule?: TaxRuleSummary | null;
+    dpp_multiplier_snapshot?: string | null;
+    dpp_amount?: string | null;
+    tax_amount?: string | null;
     line_total: string;
     sales_order_item_id?: number | null;
     delivery_order_item_id?: number | null;
@@ -68,6 +74,8 @@ export interface CustomerInvoiceItemFormData {
     unit_price: number;
     discount_percent?: number;
     tax_percent?: number;
+    tax_rule_id?: string;
+    tax_rule_label?: string;
     sales_order_item_id?: string;
     delivery_order_item_id?: string;
     notes?: string;
