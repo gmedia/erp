@@ -7,6 +7,29 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.10.3] - 2027-01-02
+
+Rilis patch `v3.10.3` memuat `4` PR sejak `v3.10.2`: `47` label aksesibel `AsyncSelect` di `28` berkas dan `8` invalidasi hapus ter-scope ([#2348](https://github.com/gmedia/erp/pull/2348)), pewarisan snapshot aturan pajak PO pada tagihan portal vendor ([#2350](https://github.com/gmedia/erp/pull/2350)), patch advisory npm aman beserta refresh shard Pest dan pembaruan analisis kompetitif `v3.10.2` ([#2352](https://github.com/gmedia/erp/pull/2352)), serta `4` alur E2E UI mendalam Wave 1–4 beserta perbaikan snapshot DPP PO dan UI tiket dukungan portal/kupon promosi ([#2354](https://github.com/gmedia/erp/pull/2354)).
+
+**`0` migrasi baru** (`429` tetap), tanpa tabel (`329`), izin (`674`), menu (`218`), rute API, variabel lingkungan, atau seeder wajib baru. Bundel web berubah (perbaikan UI, tiket dukungan portal pelanggan, dan dialog tukar kupon), sehingga pengguna Android memerlukan APK `versionCode 38` untuk tampilan baru; APK `29`–`37` tetap kompatibel. Rollback ke image `v3.10.2` aman sebagai rollback image saja. Ikuti [docs/upgrade/v3.10.2-to-v3.10.3.md](./docs/upgrade/v3.10.2-to-v3.10.3.md). Issue rilis: [#2358](https://github.com/gmedia/erp/issues/2358).
+
+Baseline empiris `main @ 70358ac67` (`4` commit squash, `65` berkas, `+4838 / -1534` sejak `v3.10.2` sebelum perubahan versi rilis): `1.333` berkas test Pest (`+0`; `1.341` berkas PHP; `10` shard), `45` berkas unit test frontend (`+0`; `391` test lulus), dan `364` spec Playwright web aktif CI (`+3`; `366` total; `175` direktori aktif dari `176`; `7` shard time-balanced). Jumlah migrasi (`429`), model, controller, rute, seeder, factory, halaman, panduan, menu, dan izin tidak berubah.
+
+### Changed
+
+- **Audit dependensi npm dan shard Pest diperbarui** ([#2352](https://github.com/gmedia/erp/pull/2352), issue [#2349](https://github.com/gmedia/erp/issues/2349)): patch aman `minimatch` `11.0.13`/`11.0.22` → `11.0.33` (termasuk override `editorconfig@3.0.2`), `@isaacs/nonrecursive-glob-match` `1.1.10` → `1.1.15`, `brace-expansion` `5.1.4` → `5.1.6`, dan override `@capacitor/cli → tar` `8.1.9` → `8.2.5` menurunkan `npm audit` penuh dari `12` menjadi `8` temuan (`4` high dev-only rantai `domutils`, `4` moderate, `0` low) serta `npm audit --omit=dev` dari `6` menjadi `2` temuan moderate (`0` high, `0` low; `--audit-level=high` exit `0`); `composer audit --locked` tetap `0` advisory. Manifest `tests/.pest/shards.json` di-refresh dari run CI `53280560209` (`1.293` → `1.333` kelas, checksum `19345134778c28ebff8b9d58208078ca`, stddev LPT `0,03` dtk), dan `docs/roadmap/erp-competitive-analysis.md` diperbarui ke `v3.10.2`.
+- **Snapshot aturan pajak PO diwariskan pada tagihan portal vendor** ([#2350](https://github.com/gmedia/erp/pull/2350), issue [#2347](https://github.com/gmedia/erp/issues/2347)): `SubmitVendorBillAction` menyalin snapshot `tax_rule_id`/`dpp_multiplier_snapshot` baris PO dan menghitung ulang `dpp_amount`/`tax_amount`/`line_total` melalui `PurchaseLineTaxCalculator` (termasuk PMK 131/2024 12% × 11/12); baris PO lama tanpa `tax_rule_id` tetap memakai jalur BCMath lama, dan tagihan draf menyimpan snapshot tanpa baris `tax_document_lines` yatim.
+- **UI tiket dukungan portal pelanggan dan dialog tukar kupon promosi** ([#2354](https://github.com/gmedia/erp/pull/2354), issue [#2351](https://github.com/gmedia/erp/issues/2351)): tab/buat/detail tiket dukungan portal pelanggan (balasan pelanggan, catatan internal staf tidak terekspos, status Open → In progress → Resolved) dan dialog Redeem kupon pada promosi penjualan dengan permukaan galat API inline.
+
+### Fixed
+
+- **Label aksesibel `AsyncSelect` dan invalidasi hapus ter-scope** ([#2348](https://github.com/gmedia/erp/pull/2348), issue [#2346](https://github.com/gmedia/erp/issues/2346)): `47` pemakaian `AsyncSelect` di `28` berkas kini memiliki label aksesibel (`label`/`aria-label`/`aria-labelledby`) dan `8` mutasi hapus/lepas tidak lagi meng-invalidate prefix query lebar sehingga halaman detail yang terbuka tidak memicu `404`.
+- **Snapshot DPP PO hilang saat tagihan dibuat dari UI** ([#2354](https://github.com/gmedia/erp/pull/2354), issue [#2351](https://github.com/gmedia/erp/issues/2351)): `SyncSupplierBillItemsAction` menerapkan `dpp_multiplier_snapshot` baris PO saat `tax_rule_id` eksplisit cocok sehingga perubahan aturan pajak langsung tidak menimpa DPP tagihan; daftar `purchase_orders`, `supplier_bills`, dan `customer_invoices` kini eager-load `items.taxRule` agar modal lihat menampilkan aturan pajak dan DPP.
+
+### Tests
+
+- `4` alur E2E UI mendalam Wave 1–4 ditambahkan (`intercompany-auto-docs`, kupon `sales-promotions`, tiket dukungan `portal`, dan `supplier-returns` PMK 131/2024 Nota Retur) dengan hasil `9` lulus / `0` gagal / `0` flaky; spec aktif CI menjadi `364` (`366` total). Regresi Pest untuk snapshot pajak tagihan portal vendor serta PO → tagihan → Nota Retur ditambahkan.
+
 ## [3.10.2] - 2027-01-02
 
 Rilis patch `v3.10.2` memuat `4` PR sejak `v3.10.1`: perbaikan advisory `composer audit` melalui patch `spomky-labs/cbor-php` `3.5.0` → `3.5.2` beserta catatan audit dependensi dan guard `docker exec -u sail` ([#2338](https://github.com/gmedia/erp/pull/2338)), `4` spec smoke E2E baru untuk modul Wave 1–4 beserta `3` perbaikan UI ([#2340](https://github.com/gmedia/erp/pull/2340)), integration test go-live lintas modul 2026→2027 beserta perbaikan `tax_rule_id` pada konversi Sales Order → Faktur Pelanggan ([#2342](https://github.com/gmedia/erp/pull/2342)), dan top-N `UNION` pada daftar tautan dokumen otomatis antar perusahaan ([#2343](https://github.com/gmedia/erp/pull/2343)).
