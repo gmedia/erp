@@ -1183,3 +1183,18 @@ Respons `409 intercompany_auto_doc.already_mirrored` menyertakan `meta.link` ber
 `purchase_order_ulid`/`customer_invoice_ulid` tanpa `error_code`.
 
 Kunci pesan ada di `lang/{en,id}/intercompany_auto_docs.json`.
+
+## Dokumen berulang AR/AP (#2353)
+
+Berlaku untuk endpoint `/api/recurring-documents` dan seluruh aksinya. Rujukan pelanggan, pemasok,
+produk, atau aturan pajak milik perusahaan lain ditolak `403 company.scope_forbidden` sebelum validasi.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `recurring_document.not_editable` | 422 | `PUT /api/recurring-documents/{recurringDocument}` | Completed or cancelled recurring documents cannot be edited. |
+| `recurring_document.in_use` | 422 | `DELETE /api/recurring-documents/{recurringDocument}` | This recurring document already has run history and cannot be deleted. |
+| `recurring_document.invalid_status` | 422 | `POST .../pause`, `POST .../resume` | This action is not allowed for the current recurring document status. |
+| `recurring_document.not_active` | 422 | `POST .../run-now` | Only active recurring documents can be executed. |
+| `recurring_document.generation_failed` | 422 | `POST .../run-now` (dan eksekusi scheduler) | Failed to generate the recurring document. See the run history for details. |
+
+Kunci pesan ada di `lang/{en,id}/recurring_documents.json`.

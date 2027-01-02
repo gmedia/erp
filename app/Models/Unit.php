@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\UnitFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -67,5 +68,18 @@ class Unit extends Model
     public function billOfMaterials(): HasMany
     {
         return $this->hasMany(BillOfMaterial::class, 'unit_id');
+    }
+
+    /**
+     * Satuan milik perusahaan atau master data bersama (`company_id` null).
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeVisibleToCompany(Builder $query, int $companyId): Builder
+    {
+        return $query->where(fn (Builder $scope) => $scope
+            ->where('company_id', $companyId)
+            ->orWhereNull('company_id'));
     }
 }
