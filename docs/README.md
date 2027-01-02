@@ -6,22 +6,23 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Doc | Role |
 |-----|------|
-| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.9.9`, `v3.9.8`, `v3.9.7`, `v3.9.6`, `v3.9.5`, `v3.9.4`, `v3.9.3`, `v3.9.2`, `v3.9.1`, `v3.9.0`, `v3.8.0`, `v3.7.1`, `v3.7.0`, `v3.6.0`, `v3.5.0`, `v3.4.0`, `v3.3.0`, `v3.2.1`, `v3.2.0`, `v3.1.1`, `v3.1.0`, `v3.0.1`, `v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v3.9.8-to-v3.9.9.md](./upgrade/v3.9.8-to-v3.9.9.md); `v3.9.9` tanpa migrasi baru (`398` tetap) maupun seeder wajib: perbaikan saldo awal lintas tahun fiskal di laporan keuangan (angka laporan dapat berubah), tampilan modul keuangan yang seragam, serta tata letak desktop `/assistant` dan `/mes`; APK baru `versionCode 34` diperlukan) |
+| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.10.0`, `v3.9.9`, `v3.9.8`, `v3.9.7`, `v3.9.6`, `v3.9.5`, `v3.9.4`, `v3.9.3`, `v3.9.2`, `v3.9.1`, `v3.9.0`, `v3.8.0`, `v3.7.1`, `v3.7.0`, `v3.6.0`, `v3.5.0`, `v3.4.0`, `v3.3.0`, `v3.2.1`, `v3.2.0`, `v3.1.1`, `v3.1.0`, `v3.0.1`, `v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v3.9.9-to-v3.10.0.md](./upgrade/v3.9.9-to-v3.10.0.md); `v3.10.0` memuat `30` migrasi aditif (`398` → `428`), `23` tabel baru (`306` → `329`), `34` izin baru (`640` → `674`), `10` menu baru (`208` → `218` setelah `MenuSeeder`), `10` panduan baru (`97` → `107`), dan `0` variabel lingkungan wajib baru: PSAK 118/MPM, varian produk & satuan alternatif, RFQ/blanket/promosi/backorder per perusahaan, register UU PDP, tiket dukungan, jadwal pemeliharaan aset, peramalan permintaan, kontrol anggaran opt-in, dokumen antar perusahaan opt-in, External API v1 tulis, server MCP read-only opt-in; APK baru `versionCode 35` diperlukan) |
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [mcp-server.md](./mcp-server.md) | Server MCP HTTP JSON-RPC 2.0 read-only opt-in (`POST /api/mcp`, scope `mcp:read`) |
+| [integrator-pack.md](./integrator-pack.md) | Panduan integrasi External API v1 (`/api/external/v1/*`, endpoint tulis ber-`Idempotency-Key`, OpenAPI 3.1.0) |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.9.9`, `main @ a024f589c`: `162` route API, `208` menu, `640` izin, `97` panduan, `291` model, `398` migrasi [`0` baru vs `v3.9.8`], `140` seeder, `306` tabel, `1.301` test [`1.309` berkas PHP], `41` unit test frontend, `342` spec E2E aktif, `6` contoh resmi DJP untuk Coretax, `3` skenario `k6`) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.10.0`, `main @ 2c89a5a43`: `173` route API, `218` menu, `674` izin, `107` panduan, `314` model, `428` migrasi [`30` baru vs `v3.9.9`], `158` seeder, `329` tabel, `1.331` test [`1.339` berkas PHP], `45` unit test frontend, `353` spec E2E aktif, `6` contoh resmi DJP untuk Coretax, `3` skenario `k6`) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
-| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `98` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
+| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `107` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
 
 ## Roadmap & Analisis Kompetitif
 
 | Dokumen | Peran |
 |---------|-------|
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.9.9`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.10.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
 | [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v3.1.0` (`main @ a63328dfd`): metrik empiris, penutupan `G1–G6` serta `G7–G12` (seluruh knock-out gap tertutup; `G3` Android offline/iOS ditunda), matriks 12 domain vs 5 ERP pembanding (`[inferred]`), status faktual 8 dimensi (skor angka dihapus), kepatuhan 7 pilar regulasi Indonesia, status ekspor XML Coretax (belum diuji impor ke portal), serta bukti kesiapan produksi `v3.0.1`–`v3.1.1` (turnkey prod stack + verifikasi greenfield `12/12` `erp:doctor --strict`, live CI DR drill `50484085022`, `erp:doctor`, Go-Live Readiness, Integrator Pack, benchmark Octane HA `k6` `v3.1.1`) |
 | [roadmap/v2.3-v3.0-roadmap.md](./roadmap/v2.3-v3.0-roadmap.md) | Peta jalan strategis pasca-`v2.2.0`: **`v2.3.0` RELEASED (`2026-12-17`)**, **`v2.4.0` RELEASED (`2026-12-18`)**, **`v3.0.0` RELEASED (`2026-12-19`)** (Track 9A Multi-Book/PSAK 73/IC Elimination, 9B Finite CRP/MES/Co-By-Product/PLM-ECO, 9C Skala 50 Juta Baris/OpenTelemetry/ITGC); seluruh `G7–G12` tertutup penuh; memuat K1–K5, DAG 18 PR paralel 3 worker, 7 amandemen arsitektur mengikat `oracle`, dan Non-Goals |
 | [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA), `v2.0.0` (custom field & BI, manufaktur lanjutan, POS, HRM talent & biometrik), dan `v2.1.0` (CRM omnichannel, Field Sales GPS, marketplace), skor prioritas berbobot & DAG |
@@ -34,7 +35,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 ## Panduan pengguna (`user-guide-*.md`)
 
-Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
+Seluruh `107` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
 
 ### Umum, Dasbor & Master Data
 
@@ -71,6 +72,7 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-external-portals.md](./user-guide-external-portals.md) | Portal Eksternal Pelanggan & Vendor (Login, Faktur & Pembayaran Online, Pesanan, Tagihan & Pencairan Vendor, Akun Portal) |
 | [user-guide-data-migration.md](./user-guide-data-migration.md) | Migrasi Data / Cutover Terpandu (Accurate, Mekari Jurnal, Odoo, Excel/CSV) |
 | [user-guide-custom-fields-pivot.md](./user-guide-custom-fields-pivot.md) | Field Kustom & Pivot Builder |
+| [user-guide-pivot-analytics.md](./user-guide-pivot-analytics.md) | Analitik Pivot & Pengaturan Widget Dasbor |
 | [user-guide-bpa-rules.md](./user-guide-bpa-rules.md) | Aturan Otomasi BPA (Visual BPA Rules) |
 | [user-guide-itgc-audit.md](./user-guide-itgc-audit.md) | Bukti Audit ITGC 5-Kontrol (Paket SHA-256, Verifikasi Manifest & Unduhan ZIP) |
 
@@ -117,6 +119,7 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-tax-coretax.md](./user-guide-tax-coretax.md) | Pajak & Coretax |
 | [user-guide-treasury-expense.md](./user-guide-treasury-expense.md) | Treasuri & Beban (Kas Kecil, Uang Muka, Klaim, Proyeksi Arus Kas) |
 | [user-guide-multi-entity-consolidation.md](./user-guide-multi-entity-consolidation.md) | Multi-Entitas, Transaksi Antar Perusahaan & Konsolidasi |
+| [user-guide-intercompany-auto-docs.md](./user-guide-intercompany-auto-docs.md) | Dokumen Otomatis Antar Perusahaan (Mirror PO→SO & Faktur→Tagihan) |
 
 ### Penjualan & CRM
 
@@ -128,6 +131,8 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-marketplace.md](./user-guide-marketplace.md) | Marketplace (Koneksi, Pemetaan Produk, Sinkronisasi Stok/Harga/Pesanan, Webhook & Log) |
 | [user-guide-pos-retail.md](./user-guide-pos-retail.md) | POS Ritel (Terminal Kasir, PKCE, Shift & Z-Report, Pajak Ritel, Selisih Stok Offline) |
 | [user-guide-subscriptions.md](./user-guide-subscriptions.md) | Langganan Berulang (Paket, Langganan Pelanggan, Penagihan Berkala & Analitik MRR) |
+| [user-guide-sales-promotions.md](./user-guide-sales-promotions.md) | Promosi Penjualan & Mesin Kupon |
+| [user-guide-support-tickets.md](./user-guide-support-tickets.md) | Tiket Dukungan Pelanggan (Helpdesk & SLA) |
 
 ### Pembelian, Persediaan & Manufaktur
 
@@ -135,9 +140,12 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 |---------|-------|
 | [user-guide-purchase-requests.md](./user-guide-purchase-requests.md) | Permintaan Pembelian |
 | [user-guide-purchase-orders.md](./user-guide-purchase-orders.md) | Pesanan Pembelian |
+| [user-guide-purchase-rfqs.md](./user-guide-purchase-rfqs.md) | RFQ Pembelian & Perbandingan Penawaran |
+| [user-guide-blanket-agreements.md](./user-guide-blanket-agreements.md) | Perjanjian Pembelian Blanket & Kontrak Pemasok |
 | [user-guide-goods-receipts.md](./user-guide-goods-receipts.md) | Penerimaan Barang |
 | [user-guide-supplier-returns.md](./user-guide-supplier-returns.md) | Retur Pemasok |
 | [user-guide-stock-monitor.md](./user-guide-stock-monitor.md) | Pemantauan Stok |
+| [user-guide-demand-forecast.md](./user-guide-demand-forecast.md) | Peramalan Permintaan & Saran Reorder |
 | [user-guide-stock-movements.md](./user-guide-stock-movements.md) | Mutasi Stok |
 | [user-guide-stock-adjustments.md](./user-guide-stock-adjustments.md) | Penyesuaian Stok |
 | [user-guide-stock-transfers.md](./user-guide-stock-transfers.md) | Transfer Stok |
@@ -162,6 +170,7 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-asset-locations.md](./user-guide-asset-locations.md) | Lokasi Aset |
 | [user-guide-asset-movements.md](./user-guide-asset-movements.md) | Mutasi Aset |
 | [user-guide-asset-maintenances.md](./user-guide-asset-maintenances.md) | Pemeliharaan Aset |
+| [user-guide-asset-maintenance-schedules.md](./user-guide-asset-maintenance-schedules.md) | Jadwal Pemeliharaan Aset Preventif |
 | [user-guide-asset-stocktakes.md](./user-guide-asset-stocktakes.md) | Stock Opname Aset |
 | [user-guide-asset-dashboard.md](./user-guide-asset-dashboard.md) | Dasbor Aset |
 | [user-guide-depreciation-run.md](./user-guide-depreciation-run.md) | Penyusutan Aset |
@@ -189,7 +198,7 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [operations/opentelemetry-observability.md](./operations/opentelemetry-observability.md) | Observability OpenTelemetry OTLP/HTTP JSON opsional: variabel `.env`, proteksi SSRF, redaksi, `/api/telemetry-status`, setup collector |
 | [operations/on-premise-production-install.md](./operations/on-premise-production-install.md) | Instalasi produksi on-premise greenfield: Docker Compose turnkey 2-node Octane HA, nginx, MariaDB 11.4, Valkey, MinIO, `.env.production.example`, installer non-seed, drill backup/restore terenkripsi, bootstrap kesiapan hari pertama, dan verifikasi empiris greenfield (`12/12` `erp:doctor --strict`, `users=0`, nginx loopback-only, drill `--encrypt` PASS) |
 | [operations/on-premise-upgrade-rollback.md](./operations/on-premise-upgrade-rollback.md) | Runbook upgrade rolling dan rollback image aplikasi on-premise via `scripts/ops/upgrade-onprem.sh` (backup-first, rolling `app-1`/`app-2` + 2× `nginx -s reload`, heartbeat, `erp:doctor --strict`, persistensi `APP_IMAGE` atomik; tanpa `optimize:clear`) |
-| [operations/pilot-go-live-checklist.md](./operations/pilot-go-live-checklist.md) | Checklist pilot go-live on-premise `v3.9.9`: pra-instalasi & rahasia, instalasi stack + `PermissionSeeder`/`MenuSeeder`/`PermissionPresetSeeder`, uji SMTP, dua pemegang izin reset 2FA, bootstrap perusahaan `erp:bootstrap-company`, cutover data (paket ZIP, referensi cabang/gudang, baris ilustrasi), upgrade rolling, webhook kesehatan & kegagalan backup opsional, dan verifikasi |
+| [operations/pilot-go-live-checklist.md](./operations/pilot-go-live-checklist.md) | Checklist pilot go-live on-premise `v3.10.0`: pra-instalasi & rahasia, instalasi stack + `PermissionSeeder`/`MenuSeeder`/`PermissionPresetSeeder`, uji SMTP, dua pemegang izin reset 2FA, bootstrap perusahaan `erp:bootstrap-company`, cutover data (paket ZIP, referensi cabang/gudang, baris ilustrasi), upgrade rolling, webhook kesehatan & kegagalan backup opsional, dan verifikasi |
 | [operations/octane-ha-benchmark-2026-12-19.md](./operations/octane-ha-benchmark-2026-12-19.md) | Laporan benchmark empiris 2-node Octane HA (`k6` smoke/soak/GL scale read): throughput, latency p95/p99, distribusi round-robin, memori Swoole; bagian 6 memuat re-benchmark `v3.1.1` pasca-optimasi `/api/me` & `ETag` `/api/locale/translations` (`v3.1.0 -> v3.1.1` payload/latency deltas, `304` parity) |
 
 ## Audit
@@ -245,6 +254,7 @@ Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 
 | Doc | Role |
 |-----|------|
+| [upgrade/v3.9.9-to-v3.10.0.md](./upgrade/v3.9.9-to-v3.10.0.md) | Panduan upgrade on-premise `v3.9.9 → v3.10.0` (`30` migrasi aditif — `398` → `428`, `23` tabel baru, `34` izin baru, `10` menu baru, tanpa seeder wajib; PSAK 118/MPM, varian produk & satuan alternatif, RFQ/blanket/promosi/backorder per perusahaan, register UU PDP, tiket dukungan, jadwal pemeliharaan aset, peramalan permintaan, kontrol anggaran opt-in, dokumen antar perusahaan opt-in, External API v1 tulis, server MCP read-only opt-in; build APK `versionCode 35`, verifikasi, rollback image `v3.9.9` aman) |
 | [upgrade/v3.9.8-to-v3.9.9.md](./upgrade/v3.9.8-to-v3.9.9.md) | Panduan upgrade on-premise `v3.9.8 → v3.9.9` (`0` migrasi — `398` tetap tanpa seeder wajib; perbaikan saldo awal lintas tahun fiskal di laporan keuangan (angka laporan dapat berubah), tampilan modul keuangan yang seragam, serta tata letak desktop `/assistant` dan `/mes`; build APK `versionCode 34`, verifikasi, rollback image `v3.9.8` aman tetapi laporan kembali memakai perhitungan lama) |
 | [upgrade/v3.9.7-to-v3.9.8.md](./upgrade/v3.9.7-to-v3.9.8.md) | Panduan upgrade on-premise `v3.9.7 → v3.9.8` (`0` migrasi — `398` tetap tanpa seeder wajib; penutupan `9` advisory keamanan pada `5` paket PHP (validasi email, pembuat PDF, Markdown, tanggal, utilitas), tab Jadwal dan Jurnal `/leases` yang nyaman dibaca di ponsel, serta pembaruan pustaka npm dan Capacitor 8.7.2; build APK `versionCode 33`, verifikasi, rollback image `v3.9.7` aman tetapi membuka kembali celah) |
 | [upgrade/v3.9.6-to-v3.9.7.md](./upgrade/v3.9.6-to-v3.9.7.md) | Panduan upgrade on-premise `v3.9.6 → v3.9.7` (`0` migrasi — `398` tetap tanpa seeder wajib; pesan kegagalan Asisten AI sesuai penyebab dengan tautan panduan cadangan, kotak pesan Asisten baru (Enter membuat baris baru di ponsel), kartu ponsel untuk Piutang/Utang Belum Lunas dan Mutasi Pelanggan, serta header `Hari Lewat Jatuh Tempo`; build APK `versionCode 32`, verifikasi, rollback image `v3.9.6` aman) |
