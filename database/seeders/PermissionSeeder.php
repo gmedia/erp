@@ -534,6 +534,26 @@ class PermissionSeeder extends Seeder
                         'display_name' => 'Approve Budget',
                         'child' => [],
                     ],
+                    [
+                        'name' => 'budget.revise',
+                        'display_name' => 'Revise Budget',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'budget.approve_revision',
+                        'display_name' => 'Approve Budget Revision',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'budget.view_alerts',
+                        'display_name' => 'View Budget Alerts',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'budget.acknowledge_alert',
+                        'display_name' => 'Acknowledge Budget Alert',
+                        'child' => [],
+                    ],
                 ],
             ],
             [

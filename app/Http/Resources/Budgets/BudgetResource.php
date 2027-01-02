@@ -19,6 +19,7 @@ class BudgetResource extends JsonResource
             'description' => $this->resource->description,
             'budget_type' => $this->resource->budget_type,
             'status' => $this->resource->status,
+            'revision_number' => (int) ($this->resource->revision_number ?? 0),
             'total_amount' => (float) $this->resource->total_amount,
             'approved_by' => $this->resource->approved_by,
             'approved_at' => $this->resource->approved_at?->toIso8601String(),
