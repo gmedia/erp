@@ -67,6 +67,7 @@ function prcsReferences(): array
         'boms' => ['finished_product_id' => Product::class, 'lines.*.raw_material_id' => Product::class],
         'credit-notes' => ['customer_id' => Customer::class, 'customer_invoice_id' => CustomerInvoice::class, ...$product],
         'customer-invoices' => ['customer_id' => Customer::class, 'tax_group_id' => TaxGroup::class, 'items.*.tax_rule_id' => TaxRule::class, ...$product],
+        'reports/demand-forecast/replenishments' => ['items.*.product_id' => Product::class, 'supplier_ids' => Supplier::class],
         'goods-receipts' => ['purchase_order_id' => PurchaseOrder::class, 'received_by' => Employee::class, ...$product],
         'landed-costs' => ['lines.*.supplier_id' => Supplier::class],
         'mes/events' => ['operator_employee_id' => Employee::class, 'bom_routing_operation_id' => BomRoutingOperation::class],

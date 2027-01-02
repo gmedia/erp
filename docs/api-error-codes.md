@@ -1179,3 +1179,18 @@ Respons `409 intercompany_auto_doc.already_mirrored` menyertakan `meta.link` ber
 `purchase_order_ulid`/`customer_invoice_ulid` tanpa `error_code`.
 
 Kunci pesan ada di `lang/{en,id}/intercompany_auto_docs.json`.
+
+## Peramalan permintaan — pengisian ulang draf (#2355)
+
+Berlaku untuk `POST /api/reports/demand-forecast/replenishments` (dan daftar riwayat
+`GET /api/reports/demand-forecast/replenishments`). Endpoint tulis membuat dokumen **draft** saja
+(`purchase_request` atau `purchase_rfq`), tidak pernah menyetujui atau membuat PO otomatis.
+Rujukan cabang/gudang/produk/pemasok milik perusahaan atau cabang lain dijawab
+`403 company.scope_forbidden` sebelum validasi; pengguna tanpa izin `stock_monitor` atau tanpa
+`purchase_request.create` / `purchase_rfq.create` sesuai target dijawab `403 permission.denied`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `demand_forecast.idempotency_key_conflict` | 409 | `POST /api/reports/demand-forecast/replenishments` | This idempotency key was already used for a different replenishment request. |
+
+Kunci pesan ada di `lang/{en,id}/demand_forecast.json`.

@@ -20,9 +20,20 @@ import {
     formatCurrencyByRegionalSettings,
     formatNumberByRegionalSettings,
 } from '@/utils/number-format';
-import type { ColumnDef } from '@tanstack/react-table';
+import type {
+    ColumnDef,
+    OnChangeFn,
+    Row,
+    RowSelectionState,
+} from '@tanstack/react-table';
 import { Filter, X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
 import { Helmet } from 'react-helmet-async';
 
 type BreadcrumbItem = {
@@ -140,7 +151,21 @@ type ReportDataTablePageProps<
         status: { isLoading: boolean },
     ) => ReactNode;
     /** Aksi tambahan toolbar (mis. ekspor CSV) yang menerima filter aktif. */
-    renderToolbarActions?: (filters: FilterState) => ReactNode;
+    renderToolbarActions?: (
+        filters: FilterState,
+        context: ReportToolbarContext<TData>,
+    ) => ReactNode;
+    rowSelection?: RowSelectionState;
+    onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+    getRowId?: (row: TData, index: number) => string;
+    enableRowSelection?: boolean | ((row: Row<TData>) => boolean);
+};
+
+export type ReportToolbarContext<TData> = {
+    rows: TData[];
+    selectedRows: TData[];
+    rowSelection: RowSelectionState;
+    clearSelection: () => void;
 };
 
 export type ReportSummaryColumn = {
@@ -400,6 +425,10 @@ export function ReportDataTablePage<
     mobileDetailLimit,
     renderSummary,
     renderToolbarActions,
+    rowSelection,
+    onRowSelectionChange,
+    getRowId,
+    enableRowSelection,
 }: Readonly<ReportDataTablePageProps<TData, TFilters>>) {
     const { t } = useTranslation();
     const title = resolveTitle(t, titleKey, fallbackTitle);
@@ -565,6 +594,40 @@ export function ReportDataTablePage<
         enabled: ready,
     });
 
+    const activeRowSelection = rowSelection ?? {};
+    const selectedRows =
+        getRowId !== undefined
+            ? data.filter(
+                  (row, index) =>
+                      activeRowSelection[getRowId(row, index)] === true,
+              )
+            : [];
+
+    const clearSelection = useCallback(() => {
+        onRowSelectionChange?.({});
+    }, [onRowSelectionChange]);
+
+    useEffect(() => {
+        if (
+            rowSelection === undefined ||
+            getRowId === undefined ||
+            onRowSelectionChange === undefined
+        ) {
+            return;
+        }
+
+        const validIds = new Set(
+            data.map((row, index) => getRowId(row, index)),
+        );
+        const pruned = Object.fromEntries(
+            Object.entries(rowSelection).filter(([key]) => validIds.has(key)),
+        ) as RowSelectionState;
+
+        if (Object.keys(pruned).length !== Object.keys(rowSelection).length) {
+            onRowSelectionChange(pruned);
+        }
+    }, [data, getRowId, onRowSelectionChange, rowSelection]);
+
     const resolvedSummaryColumns = summaryColumns?.map((column) => ({
         ...column,
         label:
@@ -660,6 +723,12 @@ export function ReportDataTablePage<
                             exportEndpoint={exportEndpoint}
                             extraToolbarActions={renderToolbarActions?.(
                                 filters,
+                                {
+                                    rows: data,
+                                    selectedRows,
+                                    rowSelection: activeRowSelection,
+                                    clearSelection,
+                                },
                             )}
                             controlsDisabled={!ready}
                             entityName={entityName}
@@ -667,6 +736,10 @@ export function ReportDataTablePage<
                             mobileDetailLimit={mobileDetailLimit}
                             onView={onView}
                             defaultColumnVisibility={defaultColumnVisibility}
+                            rowSelection={rowSelection}
+                            onRowSelectionChange={onRowSelectionChange}
+                            getRowId={getRowId}
+                            enableRowSelection={enableRowSelection}
                             emptyState={ready ? undefined : ''}
                             mobileSummary={
                                 ready && resolvedSummaryColumns && summary ? (
