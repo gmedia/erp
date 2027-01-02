@@ -23,6 +23,7 @@ use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
+use Tests\Traits\CreatesBranchScopedUser;
 
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
@@ -153,14 +154,16 @@ function icAutoDocPurchaseOrder(array $world, array $overrides = []): array
 {
     $unit = Unit::factory()->create();
     $product = Product::factory()->create([
+        'company_id' => $world['seller']->id,
         'type' => 'purchased_good',
         'unit_id' => $unit->id,
-        'branch_id' => $world['buyerBranch']->id,
+        'branch_id' => $world['sellerBranch']->id,
     ]);
     $secondProduct = Product::factory()->create([
+        'company_id' => $world['seller']->id,
         'type' => 'purchased_good',
         'unit_id' => $unit->id,
-        'branch_id' => $world['buyerBranch']->id,
+        'branch_id' => $world['sellerBranch']->id,
     ]);
 
     $po = PurchaseOrder::factory()->create([
@@ -220,9 +223,10 @@ function icAutoDocCustomerInvoice(array $world, array $overrides = []): array
 {
     $unit = Unit::factory()->create();
     $product = Product::factory()->create([
+        'company_id' => $world['buyer']->id,
         'type' => 'finished_good',
         'unit_id' => $unit->id,
-        'branch_id' => $world['sellerBranch']->id,
+        'branch_id' => $world['buyerBranch']->id,
     ]);
     $account = Account::factory()->create();
 
@@ -657,5 +661,231 @@ describe('isolasi perusahaan, anti-oracle, dan izin', function () {
             'purchase_order_ulid' => '01ARZ3NDEKTSV4RRFFQ69G5FAV',
         ])->assertStatus(403)
             ->assertJsonPath('error_code', 'permission.denied');
+    });
+});
+
+describe('visibilitas produk dan satuan pada mirror', function () {
+    it('menolak produk atau satuan perusahaan asing dan mengizinkan baris global', function () {
+        $world = icAutoDocWorld();
+        Sanctum::actingAs(icAutoDocAdmin(), ['*']);
+        $rule = icAutoDocRule($world);
+
+        ['po' => $po] = icAutoDocPurchaseOrder($world);
+        $foreignProduct = Product::factory()->create([
+            'company_id' => $world['buyer']->id,
+            'type' => 'purchased_good',
+            'branch_id' => $world['buyerBranch']->id,
+        ]);
+        $po->items()->first()->update(['product_id' => $foreignProduct->id]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-purchase-order", [
+            'purchase_order_ulid' => $po->ulid,
+        ])->assertUnprocessable()->assertJsonValidationErrors('items');
+
+        expect(SalesOrder::query()->count())->toBe(0);
+
+        ['po' => $poForeignUnit] = icAutoDocPurchaseOrder($world);
+        $foreignUnit = Unit::factory()->create(['company_id' => $world['buyer']->id]);
+        $poForeignUnit->items()->first()->update(['unit_id' => $foreignUnit->id]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-purchase-order", [
+            'purchase_order_ulid' => $poForeignUnit->ulid,
+        ])->assertUnprocessable()->assertJsonValidationErrors('items');
+
+        ['po' => $poGlobal] = icAutoDocPurchaseOrder($world);
+        $globalProduct = Product::factory()->create([
+            'type' => 'purchased_good',
+            'branch_id' => null,
+        ]);
+        $globalProduct->forceFill(['company_id' => null])->save();
+        $poGlobal->items()->first()->update([
+            'product_id' => $globalProduct->id,
+            'unit_id' => Unit::factory()->create()->id,
+        ]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-purchase-order", [
+            'purchase_order_ulid' => $poGlobal->ulid,
+        ])->assertCreated();
+
+        expect(SalesOrder::query()->count())->toBe(1);
+
+        ['invoice' => $invoice] = icAutoDocCustomerInvoice($world);
+        $sellerForeignProduct = Product::factory()->create([
+            'company_id' => $world['seller']->id,
+            'type' => 'finished_good',
+            'branch_id' => $world['sellerBranch']->id,
+        ]);
+        $invoice->items()->first()->update(['product_id' => $sellerForeignProduct->id]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-customer-invoice", [
+            'customer_invoice_ulid' => $invoice->ulid,
+        ])->assertUnprocessable()->assertJsonValidationErrors('items');
+
+        expect(SupplierBill::query()->count())->toBe(0);
+
+        ['invoice' => $invoiceForeignUnit] = icAutoDocCustomerInvoice($world);
+        $sellerUnit = Unit::factory()->create(['company_id' => $world['seller']->id]);
+        $invoiceForeignUnit->items()->first()->update(['unit_id' => $sellerUnit->id]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-customer-invoice", [
+            'customer_invoice_ulid' => $invoiceForeignUnit->ulid,
+        ])->assertUnprocessable()->assertJsonValidationErrors('items');
+
+        ['invoice' => $invoiceGlobal] = icAutoDocCustomerInvoice($world);
+        $globalInvoiceProduct = Product::factory()->create([
+            'type' => 'finished_good',
+            'branch_id' => null,
+        ]);
+        $globalInvoiceProduct->forceFill(['company_id' => null])->save();
+        $invoiceGlobal->items()->first()->update(['product_id' => $globalInvoiceProduct->id]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$rule->ulid}/mirror-customer-invoice", [
+            'customer_invoice_ulid' => $invoiceGlobal->ulid,
+        ])->assertCreated();
+
+        expect(SupplierBill::query()->count())->toBe(1);
+    });
+});
+
+describe('isolasi cabang aturan dan riwayat mirror', function () {
+    it('membatasi aturan, riwayat, dan mirror dokumen ke cabang pengguna', function () {
+        $world = icAutoDocWorld();
+        $buyerBranch2 = Branch::factory()->create(['company_id' => $world['buyer']->id]);
+        $sellerBranch2 = Branch::factory()->create(['company_id' => $world['seller']->id]);
+
+        $branchUser = CreatesBranchScopedUser::make($world['buyerBranch']->id, [
+            'view_all_companies',
+            ...IC_AUTO_DOC_PERMISSIONS,
+        ]);
+        Sanctum::actingAs($branchUser, ['*']);
+
+        postJson('/api/intercompany-auto-doc-rules', icAutoDocRulePayload($world, [
+            'buyer_branch_id' => $buyerBranch2->id,
+            'seller_branch_id' => null,
+        ]))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        postJson('/api/intercompany-auto-doc-rules', icAutoDocRulePayload($world, [
+            'buyer_branch_id' => $world['buyerBranch']->id,
+            'seller_branch_id' => $sellerBranch2->id,
+        ]))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        $ownRule = postJson('/api/intercompany-auto-doc-rules', icAutoDocRulePayload($world, [
+            'buyer_branch_id' => $world['buyerBranch']->id,
+            'seller_branch_id' => null,
+        ]))->assertCreated();
+        $ownRuleUlid = (string) $ownRule->json('data.ulid');
+
+        putJson("/api/intercompany-auto-doc-rules/{$ownRuleUlid}", [
+            'buyer_branch_id' => $buyerBranch2->id,
+        ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        $hiddenRule = icAutoDocRule($world, [
+            'buyer_company_id' => $world['seller']->id,
+            'seller_company_id' => $world['third']->id,
+            'buyer_branch_id' => $world['sellerBranch']->id,
+            'seller_branch_id' => $world['thirdBranch']->id,
+            'buyer_supplier_id' => $world['sellerSupplier']->id,
+            'seller_customer_id' => $world['thirdCustomer']->id,
+            'buyer_warehouse_id' => $world['sellerWarehouse']->id,
+            'seller_warehouse_id' => $world['thirdWarehouse']->id,
+        ]);
+
+        getJson('/api/intercompany-auto-doc-rules')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $ownRuleUlid);
+
+        getJson("/api/intercompany-auto-doc-rules/{$hiddenRule->ulid}")->assertNotFound();
+        putJson("/api/intercompany-auto-doc-rules/{$hiddenRule->ulid}", ['notes' => 'Blocked'])->assertNotFound();
+        deleteJson("/api/intercompany-auto-doc-rules/{$hiddenRule->ulid}")->assertNotFound();
+
+        ['po' => $foreignBranchPo] = icAutoDocPurchaseOrder($world, [
+            'warehouse_id' => Warehouse::factory()->create([
+                'company_id' => $world['buyer']->id,
+                'branch_id' => $buyerBranch2->id,
+            ])->id,
+        ]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$ownRuleUlid}/mirror-purchase-order", [
+            'purchase_order_ulid' => $foreignBranchPo->ulid,
+        ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        ['po' => $ownPo] = icAutoDocPurchaseOrder($world);
+        $ownMirror = postJson("/api/intercompany-auto-doc-rules/{$ownRuleUlid}/mirror-purchase-order", [
+            'purchase_order_ulid' => $ownPo->ulid,
+        ])->assertCreated();
+        $ownLinkUlid = (string) $ownMirror->json('data.link_ulid');
+
+        $hiddenLink = IntercompanyAutoDocLink::query()->create([
+            'rule_id' => $hiddenRule->id,
+            'source_type' => IntercompanyAutoDocLink::SOURCE_PURCHASE_ORDER,
+            'source_id' => 900001,
+            'source_company_id' => $world['seller']->id,
+            'target_type' => IntercompanyAutoDocLink::TARGET_SALES_ORDER,
+            'target_id' => 900001,
+            'target_company_id' => $world['third']->id,
+            'generated_by' => null,
+            'generated_at' => now(),
+        ]);
+
+        $linkUlids = collect(getJson('/api/intercompany-auto-doc-links')->assertOk()->json('data'))
+            ->pluck('ulid')
+            ->all();
+
+        expect($linkUlids)->toContain($ownLinkUlid)
+            ->and($linkUlids)->not->toContain($hiddenLink->ulid);
+
+        $invoiceRule = icAutoDocRule($world, [
+            'buyer_company_id' => $world['third']->id,
+            'seller_company_id' => $world['seller']->id,
+            'buyer_branch_id' => null,
+            'seller_branch_id' => $world['sellerBranch']->id,
+            'buyer_supplier_id' => $world['thirdSupplier']->id,
+            'seller_customer_id' => $world['sellerCustomer']->id,
+            'buyer_warehouse_id' => $world['thirdWarehouse']->id,
+            'seller_warehouse_id' => $world['sellerWarehouse']->id,
+        ]);
+
+        $sellerBranchUser = CreatesBranchScopedUser::make($world['sellerBranch']->id, [
+            'view_all_companies',
+            ...IC_AUTO_DOC_PERMISSIONS,
+        ]);
+        Sanctum::actingAs($sellerBranchUser, ['*']);
+
+        ['invoice' => $foreignBranchInvoice] = icAutoDocCustomerInvoice($world, [
+            'branch_id' => $sellerBranch2->id,
+        ]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$invoiceRule->ulid}/mirror-customer-invoice", [
+            'customer_invoice_ulid' => $foreignBranchInvoice->ulid,
+        ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        ['invoice' => $ownInvoice] = icAutoDocCustomerInvoice($world);
+        $thirdProduct = Product::factory()->create([
+            'company_id' => $world['third']->id,
+            'type' => 'finished_good',
+            'branch_id' => $world['thirdBranch']->id,
+        ]);
+        $ownInvoice->items()->first()->update(['product_id' => $thirdProduct->id]);
+
+        postJson("/api/intercompany-auto-doc-rules/{$invoiceRule->ulid}/mirror-customer-invoice", [
+            'customer_invoice_ulid' => $ownInvoice->ulid,
+        ])->assertCreated();
+
+        $allBranchesUser = CreatesBranchScopedUser::make($world['buyerBranch']->id, [
+            'view_all_companies',
+            ...IC_AUTO_DOC_PERMISSIONS,
+        ], ['view_all_branches']);
+        Sanctum::actingAs($allBranchesUser, ['*']);
+
+        $allRuleUlids = collect(getJson('/api/intercompany-auto-doc-rules')->assertOk()->json('data'))
+            ->pluck('ulid')
+            ->all();
+        $allLinkUlids = collect(getJson('/api/intercompany-auto-doc-links')->assertOk()->json('data'))
+            ->pluck('ulid')
+            ->all();
+
+        expect($allRuleUlids)->toContain($hiddenRule->ulid)
+            ->and($allLinkUlids)->toContain($hiddenLink->ulid);
     });
 });

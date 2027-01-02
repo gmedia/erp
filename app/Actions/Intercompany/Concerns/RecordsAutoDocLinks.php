@@ -7,10 +7,13 @@ use App\Models\Branch;
 use App\Models\CustomerInvoice;
 use App\Models\IntercompanyAutoDocLink;
 use App\Models\IntercompanyAutoDocRule;
+use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\SalesOrder;
 use App\Models\SupplierBill;
+use App\Models\Unit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Perkakas bersama mirror dokumen antar perusahaan (#2310): idempotensi tautan audit,
@@ -29,6 +32,43 @@ trait RecordsAutoDocLinks
 
         if ($existing !== null) {
             throw $this->alreadyMirroredException($existing);
+        }
+    }
+
+    /**
+     * Rujukan produk/satuan pada baris sumber wajib terlihat oleh perusahaan target: milik
+     * perusahaan target atau baris global (`company_id` null). Pelanggaran ditolak 422.
+     *
+     * @param  iterable<int, Model>  $items
+     */
+    protected function assertItemsVisibleToCompany(iterable $items, int $companyId): void
+    {
+        foreach ($items as $item) {
+            $productId = $item->getAttribute('product_id');
+
+            if ($productId !== null) {
+                $productCompanyId = Product::query()->whereKey((int) $productId)->value('company_id');
+
+                if ($productCompanyId !== null && (int) $productCompanyId !== $companyId) {
+                    throw ValidationException::withMessages([
+                        'items' => [__('intercompany_auto_doc.product_not_visible')],
+                    ]);
+                }
+            }
+
+            $unitId = $item->getAttribute('unit_id');
+
+            if ($unitId === null) {
+                continue;
+            }
+
+            $unitCompanyId = Unit::query()->whereKey((int) $unitId)->value('company_id');
+
+            if ($unitCompanyId !== null && (int) $unitCompanyId !== $companyId) {
+                throw ValidationException::withMessages([
+                    'items' => [__('intercompany_auto_doc.unit_not_visible')],
+                ]);
+            }
         }
     }
 

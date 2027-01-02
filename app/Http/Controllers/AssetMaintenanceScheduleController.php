@@ -17,11 +17,14 @@ use App\Models\AssetMaintenanceSchedule;
 use App\Models\Employee;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Company\EmployeeCompanyQueryScope;
+use App\Support\Validation\StrictPositiveInt;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Preventive asset maintenance schedules (#2293).
@@ -30,7 +33,9 @@ use Illuminate\Support\Facades\Auth;
 class AssetMaintenanceScheduleController extends Controller
 {
     use ResolvesBranchScope;
-    use ResolvesCompanyScope;
+    use ResolvesCompanyScope {
+        getMiddleware as protected companyScopeMiddleware;
+    }
 
     /** @var list<string> */
     private const RELATIONS = [
@@ -168,6 +173,26 @@ class AssetMaintenanceScheduleController extends Controller
     }
 
     /**
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [
+            ...$this->companyScopeMiddleware(),
+            [
+                'middleware' => function (Request $request, Closure $next): Response {
+                    if (! $request->isMethodSafe()) {
+                        $this->ensureAssigneeInBranchScope($request);
+                    }
+
+                    return $next($request);
+                },
+                'options' => [],
+            ],
+        ];
+    }
+
+    /**
      * Scoped asset options for the schedule form so operators do not need separate `asset` permission.
      */
     public function assets(Request $request): JsonResponse
@@ -287,5 +312,29 @@ class AssetMaintenanceScheduleController extends Controller
             'asset_id' => Asset::class,
             'assigned_to_employee_id' => Employee::class,
         ];
+    }
+
+    private function ensureAssigneeInBranchScope(Request $request): void
+    {
+        $employeeId = StrictPositiveInt::coerce($request->input('assigned_to_employee_id'));
+        $allowedBranchId = $this->resolveBranchScope(null);
+
+        if ($employeeId === null || $allowedBranchId === null) {
+            return;
+        }
+
+        $employee = Employee::query()
+            ->with('currentEmployment:id,employee_id,branch_id')
+            ->find($employeeId);
+
+        if ($employee === null) {
+            return;
+        }
+
+        $employeeBranchId = $employee->currentEmployment?->branch_id;
+
+        if ($employeeBranchId === null || (int) $employeeBranchId !== $allowedBranchId) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
     }
 }

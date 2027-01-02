@@ -312,13 +312,13 @@ final class McpServer
             );
         }
 
+        if (! $this->isToolAllowedForKey($tool, $apiKey)) {
+            $this->audit($apiKey, 'tools/call', $toolName, $arguments, 'denied', null, $startedAt);
+
+            return $this->toolErrorResult($id, 'denied');
+        }
+
         if ($apiKey->branch_id !== null) {
-            if (! $this->isToolAllowedForKey($tool, $apiKey)) {
-                $this->audit($apiKey, 'tools/call', $toolName, $arguments, 'denied', null, $startedAt);
-
-                return $this->toolErrorResult($id, 'denied');
-            }
-
             if (array_key_exists('branch_id', $arguments) && $arguments['branch_id'] !== null) {
                 if (! is_int($arguments['branch_id']) || $arguments['branch_id'] !== (int) $apiKey->branch_id) {
                     $this->audit($apiKey, 'tools/call', $toolName, $arguments, 'denied', null, $startedAt);
@@ -488,8 +488,8 @@ final class McpServer
             return false;
         }
 
-        // Kunci yang dikunci ke satu cabang tidak boleh memanggil konsolidasi lintas-perusahaan.
-        if ($apiKey->branch_id !== null && $tool->name() === 'consolidation_summary') {
+        // Setiap API key terikat perusahaan; konsolidasi grup lintas-perusahaan selalu ditolak di MCP (fail-closed).
+        if ($tool->name() === 'consolidation_summary') {
             return false;
         }
 

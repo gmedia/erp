@@ -2,12 +2,15 @@
 
 namespace App\Services\Inventory;
 
+use App\Exceptions\ApiErrorException;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\StockReservation;
 use App\Models\Warehouse;
 use App\Support\Accounting\BcMath;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -99,6 +102,41 @@ class DemandForecastService
             'rows' => $rows,
             'summary' => $this->summarize($rows, $params),
         ];
+    }
+
+    /**
+     * Tolak 403 bila filter produk/kategori menunjuk data perusahaan lain; baris global
+     * (`company_id` null) tetap boleh dipakai.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function assertReferencesVisibleToCompany(array $filters, ?int $companyId): void
+    {
+        if ($companyId === null) {
+            return;
+        }
+
+        $productId = $this->nullableInt($filters['product_id'] ?? null);
+
+        if (
+            $productId !== null
+            && Product::query()->whereKey($productId)->exists()
+            && ! Product::query()->visibleToCompany($companyId)->whereKey($productId)->exists()
+        ) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
+
+        $categoryId = $this->nullableInt($filters['product_category_id'] ?? $filters['category_id'] ?? null);
+
+        if ($categoryId === null) {
+            return;
+        }
+
+        $category = ProductCategory::query()->whereKey($categoryId)->first(['id', 'company_id']);
+
+        if ($category !== null && $category->company_id !== null && (int) $category->company_id !== $companyId) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
     }
 
     /**
@@ -314,7 +352,10 @@ class DemandForecastService
             ->join('products as p', function ($join) use ($params): void {
                 $join->where('p.id', '=', $params['product_id']);
             })
-            ->leftJoin('product_categories as pc', 'pc.id', '=', 'p.product_category_id')
+            ->leftJoin('product_categories as pc', function ($join) use ($params): void {
+                $join->on('pc.id', '=', 'p.product_category_id');
+                $this->applyVisibleCategoryJoinScope($join, 'pc', $params['company_id']);
+            })
             ->leftJoin('branches as b', 'b.id', '=', 'w.branch_id')
             ->where('w.id', $params['warehouse_id'])
             ->select([
@@ -330,6 +371,7 @@ class DemandForecastService
                 'b.name as branch_name',
             ]);
 
+        $this->applyVisibleProductScope($query, 'p', $params['company_id']);
         CompanyQueryScope::applyColumn($query, 'w.company_id', $params['company_id']);
         $this->applyPairFilters($query, $params, 'w.id', 'p.id');
 
@@ -367,7 +409,10 @@ class DemandForecastService
     {
         $query = DB::table($table . ' as ' . $alias)
             ->join('products as p', 'p.id', '=', $alias . '.product_id')
-            ->leftJoin('product_categories as pc', 'pc.id', '=', 'p.product_category_id')
+            ->leftJoin('product_categories as pc', function ($join) use ($params): void {
+                $join->on('pc.id', '=', 'p.product_category_id');
+                $this->applyVisibleCategoryJoinScope($join, 'pc', $params['company_id']);
+            })
             ->join('warehouses as w', 'w.id', '=', $alias . '.warehouse_id')
             ->leftJoin('branches as b', 'b.id', '=', 'w.branch_id')
             ->select([
@@ -395,11 +440,50 @@ class DemandForecastService
                 'b.name',
             ]);
 
+        $this->applyVisibleProductScope($query, 'p', $params['company_id']);
         CompanyQueryScope::applyColumn($query, $alias . '.company_id', $params['company_id']);
         CompanyQueryScope::applyColumn($query, 'w.company_id', $params['company_id']);
         $this->applyPairFilters($query, $params, $alias . '.warehouse_id', $alias . '.product_id');
 
         return $query;
+    }
+
+    /**
+     * Produk terlihat untuk perusahaan aktif: milik perusahaan itu, atau baris global
+     * (`company_id` null) yang tidak terikat cabang perusahaan lain (selaras `Product::visibleToCompany`).
+     */
+    private function applyVisibleProductScope(Builder $query, string $alias, ?int $companyId): void
+    {
+        if ($companyId === null) {
+            return;
+        }
+
+        $query->where(function ($inner) use ($alias, $companyId): void {
+            $inner->where($alias . '.company_id', $companyId)
+                ->orWhere(function ($global) use ($alias, $companyId): void {
+                    $global->whereNull($alias . '.company_id')
+                        ->where(function ($branch) use ($alias, $companyId): void {
+                            $branch->whereNull($alias . '.branch_id')
+                                ->orWhereIn($alias . '.branch_id', function ($sub) use ($companyId): void {
+                                    $sub->select('id')->from('branches')->where('company_id', $companyId);
+                                });
+                        });
+                });
+        });
+    }
+
+    /**
+     * Kategori hanya di-join bila milik perusahaan aktif atau baris global (`company_id` null).
+     */
+    private function applyVisibleCategoryJoinScope(JoinClause $join, string $alias, ?int $companyId): void
+    {
+        if ($companyId === null) {
+            return;
+        }
+
+        $join->where(function ($inner) use ($alias, $companyId): void {
+            $inner->whereNull($alias . '.company_id')->orWhere($alias . '.company_id', $companyId);
+        });
     }
 
     /**

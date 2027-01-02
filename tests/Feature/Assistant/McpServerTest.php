@@ -509,6 +509,38 @@ describe('Allowlist read-only ketat, RBAC, isolasi tenant, sanitasi PII, dan aud
             ->and((string) $consolidation->json('result.content.0.text'))->toContain('"error":"denied"');
     });
 
+    it('menolak consolidation_summary untuk kunci MCP yang terikat perusahaan', function (): void {
+        config(['mcp.enabled' => true]);
+
+        $companyA = defaultMcpCompany();
+        $companyB = Company::factory()->create();
+        $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+
+        // Pemilik memiliki kedua izin konsolidasi dan akses semua perusahaan, tetapi kunci terikat company B.
+        $owner = mcpUser($companyA, $branchA, ['view_all_companies', 'consolidation_report']);
+        [, $companyKey] = mcpKey($owner, $companyB);
+
+        $list = postJson('/api/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/list',
+        ], mcpHeaders($companyKey))->assertOk();
+
+        $names = collect($list->json('result.tools'))->pluck('name')->all();
+        expect($names)->not->toContain('consolidation_summary');
+
+        $call = postJson('/api/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 2,
+            'method' => 'tools/call',
+            'params' => ['name' => 'consolidation_summary', 'arguments' => []],
+        ], mcpHeaders($companyKey))->assertOk();
+
+        expect($call->json('result.isError'))->toBeTrue()
+            ->and((string) $call->json('result.content.0.text'))->toContain('"error":"denied"')
+            ->and((string) $call->json('result.content.0.text'))->not->toContain('consolidation_runs');
+    });
+
     it('memotong payload melebihi max_result_bytes dengan tetap menghasilkan JSON valid dan mencatat audit teredaksi', function (): void {
         config([
             'mcp.enabled' => true,

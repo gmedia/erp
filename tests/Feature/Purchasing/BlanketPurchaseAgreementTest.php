@@ -635,7 +635,17 @@ describe('isolasi perusahaan, cabang, dan izin', function () {
         $user = CreatesBranchScopedUser::make($branchA->id, blanketTestPermissions());
         Sanctum::actingAs($user, ['*']);
 
-        $own = blanketTestActiveAgreement(['branch_id' => $branchA->id]);
+        $own = blanketTestActiveAgreement([
+            'branch_id' => $branchA->id,
+            'supplier_id' => blanketTestSupplier($branchA)->id,
+            'items' => [[
+                'product_id' => blanketTestProduct($branchA)->id,
+                'unit_id' => Unit::factory()->create()->id,
+                'description' => 'Item cabang sendiri',
+                'agreed_unit_price' => '1000.0000',
+                'contracted_qty' => '1.0000',
+            ]],
+        ]);
 
         $otherBranchSupplier = blanketTestSupplier($branchB);
         $otherBranchProduct = blanketTestProduct($branchB);
@@ -691,6 +701,82 @@ describe('isolasi perusahaan, cabang, dan izin', function () {
 
         expect(PurchaseOrder::query()->count())->toBe(0)
             ->and(BlanketPurchaseAgreementRelease::query()->count())->toBe(0);
+    });
+
+    test('pengguna cabang menolak pemasok dan produk cabang lain serta mengizinkan baris tanpa cabang', function () {
+        $company = blanketTestCompany();
+        $branchA = blanketTestBranch($company);
+        $branchB = blanketTestBranch($company);
+        $user = CreatesBranchScopedUser::make($branchA->id, blanketTestPermissions());
+        Sanctum::actingAs($user, ['*']);
+
+        $supplierB = blanketTestSupplier($branchB);
+        $productB = blanketTestProduct($branchB);
+        $unit = Unit::factory()->create();
+
+        postJson('/api/blanket-agreements', blanketTestPayload([
+            'supplier_id' => $supplierB->id,
+            'items' => [[
+                'product_id' => blanketTestProduct($branchA)->id,
+                'unit_id' => $unit->id,
+                'description' => 'Produk cabang sendiri',
+                'agreed_unit_price' => '1000.0000',
+                'contracted_qty' => '1.0000',
+            ]],
+        ]))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        postJson('/api/blanket-agreements', blanketTestPayload([
+            'supplier_id' => blanketTestSupplier($branchA)->id,
+            'items' => [[
+                'product_id' => $productB->id,
+                'unit_id' => $unit->id,
+                'description' => 'Produk cabang lain',
+                'agreed_unit_price' => '1000.0000',
+                'contracted_qty' => '1.0000',
+            ]],
+        ]))->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        expect(BlanketPurchaseAgreement::query()->count())->toBe(0);
+
+        $own = blanketTestActiveAgreement([
+            'branch_id' => $branchA->id,
+            'supplier_id' => blanketTestSupplier($branchA)->id,
+            'items' => [[
+                'product_id' => blanketTestProduct($branchA)->id,
+                'unit_id' => $unit->id,
+                'description' => 'Item cabang sendiri',
+                'agreed_unit_price' => '1000.0000',
+                'contracted_qty' => '2.0000',
+            ]],
+        ]);
+
+        putJson("/api/blanket-agreements/{$own->ulid}", [
+            'supplier_id' => $supplierB->id,
+        ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        putJson("/api/blanket-agreements/{$own->ulid}", [
+            'items' => [[
+                'product_id' => $productB->id,
+                'unit_id' => $unit->id,
+                'description' => 'Item cabang lain',
+                'agreed_unit_price' => '1000.0000',
+                'contracted_qty' => '1.0000',
+            ]],
+        ])->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
+
+        $supplierGlobal = Supplier::factory()->create(['company_id' => $company->id, 'branch_id' => null]);
+        $productGlobal = Product::factory()->create(['company_id' => $company->id, 'branch_id' => null]);
+
+        postJson('/api/blanket-agreements', blanketTestPayload([
+            'supplier_id' => $supplierGlobal->id,
+            'items' => [[
+                'product_id' => $productGlobal->id,
+                'unit_id' => $unit->id,
+                'description' => 'Item tanpa cabang',
+                'agreed_unit_price' => '1000.0000',
+                'contracted_qty' => '1.0000',
+            ]],
+        ]))->assertCreated();
     });
 
     test('permission wajib untuk melihat dan setiap aksi', function () {

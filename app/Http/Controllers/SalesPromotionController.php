@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SalesPromotions\RedeemSalesPromotionAction;
 use App\Actions\SalesPromotions\SaveSalesPromotionAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\AssertsBranchReferenceScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\SalesPromotions\EvaluateSalesPromotionRequest;
@@ -43,6 +44,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SalesPromotionController extends Controller
 {
+    use AssertsBranchReferenceScope;
     use ResolvesBranchScope;
     use ResolvesCompanyScope {
         getMiddleware as private companyScopeGetMiddleware;
@@ -310,6 +312,11 @@ class SalesPromotionController extends Controller
     {
         $this->ensurePromotionInBranchScope($salesPromotion);
 
+        // Promosi global tidak punya cabang; riwayat redemption bisa memuat pelanggan cabang lain.
+        if ($salesPromotion->branch_id === null && $this->resolveBranchScope(null) !== null) {
+            throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+        }
+
         $perPage = min(max($request->integer('per_page', 15), 1), 100);
 
         $redemptions = SalesPromotionRedemption::query()
@@ -404,6 +411,16 @@ class SalesPromotionController extends Controller
 
             if ($exists && ! Product::query()->visibleToCompany($companyId)->whereKey($id)->exists()) {
                 throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+            }
+        }
+
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId !== null) {
+            $this->assertReferenceInBranchScope($payload['customer_id'] ?? null, Customer::class, $scopedBranchId);
+
+            foreach ($productIds as $id) {
+                $this->assertReferenceInBranchScope($id, Product::class, $scopedBranchId);
             }
         }
 

@@ -12,6 +12,8 @@
     "intercompany_auto_doc.buyer_branch_required": "Select a buyer branch or create a branch for the buyer company first.",
     "intercompany_auto_doc.purchase_order_not_found": "The selected purchase order was not found.",
     "intercompany_auto_doc.customer_invoice_not_found": "The selected customer invoice was not found.",
+    "intercompany_auto_doc.product_not_visible": "One or more products are not available to the target company.",
+    "intercompany_auto_doc.unit_not_visible": "One or more units are not available to the target company.",
     "intercompany_auto_docs.title": "Intercompany Auto-Docs",
     "intercompany_auto_docs.description": "Opt-in pairing rules that mirror purchase orders into draft sales orders and customer invoices into draft supplier bills.",
     "intercompany_auto_docs.tab.rules": "Pairing Rules",

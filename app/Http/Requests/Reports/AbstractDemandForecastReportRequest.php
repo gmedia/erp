@@ -24,6 +24,9 @@ abstract class AbstractDemandForecastReportRequest extends AbstractReportRequest
     {
         $this->applyBranchScope();
         $this->assertWarehouseInScope();
+
+        $companyId = app(CompanyScopeResolver::class)->resolve($this, Auth::user());
+        app(DemandForecastService::class)->assertReferencesVisibleToCompany($this->all(), $companyId);
     }
 
     /**
