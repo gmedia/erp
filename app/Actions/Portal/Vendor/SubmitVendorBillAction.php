@@ -14,8 +14,10 @@ use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
+use App\Models\TaxRule;
 use App\Models\Warehouse;
 use App\Services\Currency\DocumentFxSnapshotService;
+use App\Services\Tax\PurchaseLineTaxCalculator;
 use App\Support\Database\TransactionRetrier;
 use App\Support\Portal\PortalMoney;
 use Illuminate\Support\Carbon;
@@ -42,6 +44,7 @@ class SubmitVendorBillAction
         private readonly PromoteChunkedUploadAction $promoteUpload,
         private readonly ResolveControlAccountAction $resolveControlAccount,
         private readonly DocumentFxSnapshotService $fxSnapshot,
+        private readonly PurchaseLineTaxCalculator $purchaseLineTax,
     ) {}
 
     /**
@@ -96,7 +99,7 @@ class SubmitVendorBillAction
                 ->id;
 
             $lines = $this->buildLines($purchaseOrder, (array) $data['items'], $accountId);
-            $totals = $this->calculateTotals($lines);
+            $totals = $this->calculateTotals($lines['lines'], $lines['summaries'], $lines['has_tax_rule']);
 
             // Nomor dokumen dialokasikan SEBELUM promosi berkas: retry 1062 (indeks nomor dokumen)
             // mengulang seluruh transaksi tanpa meninggalkan berkas permanen yatim.
@@ -145,7 +148,7 @@ class SubmitVendorBillAction
                 'portal_account_id' => (int) $account->id,
             ]);
 
-            foreach ($lines as $line) {
+            foreach ($lines['lines'] as $line) {
                 $bill->items()->create($line['attributes']);
             }
 
@@ -219,15 +222,25 @@ class SubmitVendorBillAction
     }
 
     /**
+     * Snapshot aturan pajak baris PO diwariskan ke baris tagihan (konsisten #2280): kuantitas dan
+     * harga yang ditagih dihitung ulang dengan `PurchaseLineTaxCalculator`, bukan menyalin nominal
+     * PO penuh. Draf portal tidak membentuk `tax_document_lines`; snapshot baris adalah sumber U6.
+     *
      * @param  array<int, array<string, mixed>>  $items
-     * @return list<array{attributes: array<string, mixed>, quantity: string, unit_price: string, discount_percent: string, tax_percent: string, line_total: string, gross: string, discount_amount: string, tax_amount: string}>
+     * @return array{
+     *     lines: list<array{attributes: array<string, mixed>, quantity: string, unit_price: string, discount_percent: string, tax_percent: string, line_total: string, gross: string, discount_amount: string, tax_amount: string}>,
+     *     summaries: list<array{subtotal_contribution: string, discount_amount: string, tax_amount: string, line_total: string}>,
+     *     has_tax_rule: bool
+     * }
      */
     private function buildLines(PurchaseOrder $purchaseOrder, array $items, int $accountId): array
     {
         /** @var array<int, PurchaseOrderItem> $purchaseOrderItems */
-        $purchaseOrderItems = $purchaseOrder->items()->with('product:id,name')->get()->keyBy('id')->all();
+        $purchaseOrderItems = $purchaseOrder->items()->with(['product:id,name', 'taxRule'])->get()->keyBy('id')->all();
         $seen = [];
         $lines = [];
+        $summaries = [];
+        $hasTaxRule = false;
 
         foreach ($items as $index => $item) {
             $purchaseOrderItemId = (int) $item['purchase_order_item_id'];
@@ -275,9 +288,48 @@ class SubmitVendorBillAction
 
             $gross = bcmul($quantity, $unitPrice, 8);
             $discountAmount = bcdiv(bcmul($gross, $discountPercent, 8), '100', 8);
-            $net = bcsub($gross, $discountAmount, 8);
-            $taxFactor = bcadd('1', bcdiv($taxPercent, '100', 8), 8);
-            $lineTotal = PortalMoney::round(bcmul($net, $taxFactor, 8));
+            $taxRule = $purchaseOrderItem->tax_rule_id !== null ? $purchaseOrderItem->taxRule : null;
+
+            if ($taxRule instanceof TaxRule) {
+                $hasTaxRule = true;
+                $taxCalc = $this->purchaseLineTax->calculate(
+                    $quantity,
+                    $unitPrice,
+                    $discountPercent,
+                    $taxRule,
+                    $purchaseOrderItem->dpp_multiplier_snapshot !== null
+                        ? (string) $purchaseOrderItem->dpp_multiplier_snapshot
+                        : null,
+                );
+                $lineTotal = $taxCalc['line_total'];
+                $lineTaxAmount = $taxCalc['tax_amount'];
+                $snapshotTaxAmount = $taxCalc['tax_amount'];
+                $taxPercent = $taxCalc['tax_percent'];
+                $taxRuleId = $taxCalc['tax_rule_id'];
+                $dppMultiplierSnapshot = $taxCalc['dpp_multiplier_snapshot'];
+                $dppAmount = $taxCalc['dpp_amount'];
+                $summaries[] = [
+                    'subtotal_contribution' => $taxCalc['subtotal_contribution'],
+                    'discount_amount' => $taxCalc['discount_amount'],
+                    'tax_amount' => $taxCalc['tax_amount'],
+                    'line_total' => $taxCalc['line_total'],
+                ];
+            } else {
+                $net = bcsub($gross, $discountAmount, 8);
+                $taxFactor = bcadd('1', bcdiv($taxPercent, '100', 8), 8);
+                $lineTotal = PortalMoney::round(bcmul($net, $taxFactor, 8));
+                $lineTaxAmount = PortalMoney::round(bcmul($net, bcdiv($taxPercent, '100', 8), 8));
+                $snapshotTaxAmount = null;
+                $taxRuleId = null;
+                $dppMultiplierSnapshot = null;
+                $dppAmount = null;
+                $summaries[] = $this->purchaseLineTax->summarizeLegacyLine(
+                    $quantity,
+                    $unitPrice,
+                    $discountPercent,
+                    $lineTotal,
+                );
+            }
 
             $lines[] = [
                 'quantity' => PortalMoney::round($quantity),
@@ -287,7 +339,7 @@ class SubmitVendorBillAction
                 'line_total' => $lineTotal,
                 'gross' => PortalMoney::round($gross),
                 'discount_amount' => PortalMoney::round($discountAmount),
-                'tax_amount' => PortalMoney::round(bcmul($net, bcdiv($taxPercent, '100', 8), 8)),
+                'tax_amount' => $lineTaxAmount,
                 'attributes' => [
                     'purchase_order_item_id' => (int) $purchaseOrderItem->id,
                     'product_id' => $purchaseOrderItem->product_id,
@@ -297,13 +349,21 @@ class SubmitVendorBillAction
                     'unit_price' => PortalMoney::round($unitPrice),
                     'discount_percent' => PortalMoney::round($discountPercent),
                     'tax_percent' => PortalMoney::round($taxPercent),
+                    'tax_rule_id' => $taxRuleId,
+                    'dpp_multiplier_snapshot' => $dppMultiplierSnapshot,
+                    'dpp_amount' => $dppAmount,
+                    'tax_amount' => $snapshotTaxAmount,
                     'line_total' => $lineTotal,
                     'notes' => $item['notes'] ?? null,
                 ],
             ];
         }
 
-        return $lines;
+        return [
+            'lines' => $lines,
+            'summaries' => $summaries,
+            'has_tax_rule' => $hasTaxRule,
+        ];
     }
 
     /**
@@ -326,10 +386,15 @@ class SubmitVendorBillAction
 
     /**
      * @param  list<array{attributes: array<string, mixed>, quantity: string, unit_price: string, discount_percent: string, tax_percent: string, line_total: string, gross: string, discount_amount: string, tax_amount: string}>  $lines
+     * @param  list<array{subtotal_contribution: string, discount_amount: string, tax_amount: string, line_total: string}>  $summaries
      * @return array{subtotal: string, discount_amount: string, tax_amount: string, grand_total: string}
      */
-    private function calculateTotals(array $lines): array
+    private function calculateTotals(array $lines, array $summaries, bool $hasTaxRule): array
     {
+        if ($hasTaxRule) {
+            return $this->purchaseLineTax->sumHeaderTotals($summaries);
+        }
+
         $subtotal = '0.00';
         $discount = '0.00';
         $tax = '0.00';
