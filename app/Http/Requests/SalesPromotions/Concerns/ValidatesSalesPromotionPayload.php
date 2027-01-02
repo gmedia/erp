@@ -96,6 +96,10 @@ trait ValidatesSalesPromotionPayload
             $targets = $hasTargetsInput && is_array($rawTargets) ? $rawTargets : [];
 
             if ($hasTargetsInput) {
+                $productIds = [];
+                $categoryIds = [];
+                $targetRows = [];
+
                 foreach ($targets as $index => $target) {
                     if (! is_array($target)) {
                         continue;
@@ -109,16 +113,38 @@ trait ValidatesSalesPromotionPayload
                     }
 
                     if ($type === SalesPromotionTarget::TYPE_PRODUCT) {
-                        $exists = Product::query()->visibleToCompany($companyId)->whereKey($id)->exists();
+                        $productIds[$id] = $id;
+                        $targetRows[] = ['index' => $index, 'type' => $type, 'id' => $id];
                     } elseif ($type === SalesPromotionTarget::TYPE_CATEGORY) {
-                        $exists = ProductCategory::query()->whereKey($id)->exists();
-                    } else {
-                        continue;
+                        $categoryIds[$id] = $id;
+                        $targetRows[] = ['index' => $index, 'type' => $type, 'id' => $id];
                     }
+                }
+
+                $visibleProductIds = $productIds === []
+                    ? []
+                    : Product::query()
+                        ->visibleToCompany($companyId)
+                        ->whereIn('id', array_values($productIds))
+                        ->pluck('id')
+                        ->map(static fn ($id): int => (int) $id)
+                        ->all();
+                $existingCategoryIds = $categoryIds === []
+                    ? []
+                    : ProductCategory::query()
+                        ->whereIn('id', array_values($categoryIds))
+                        ->pluck('id')
+                        ->map(static fn ($id): int => (int) $id)
+                        ->all();
+
+                foreach ($targetRows as $row) {
+                    $exists = $row['type'] === SalesPromotionTarget::TYPE_PRODUCT
+                        ? in_array($row['id'], $visibleProductIds, true)
+                        : in_array($row['id'], $existingCategoryIds, true);
 
                     if (! $exists) {
                         $validator->errors()->add(
-                            "targets.{$index}.target_id",
+                            "targets.{$row['index']}.target_id",
                             __('sales_promotions.validation.target_invalid'),
                         );
                     }
@@ -158,8 +184,8 @@ trait ValidatesSalesPromotionPayload
         return [
             'items' => ['nullable', 'array', 'min:1', 'required_without:subtotal'],
             'subtotal' => ['nullable', 'numeric', 'min:0', 'regex:/\A\d+(?:\.\d+)?\z/', 'required_without:items'],
-            'items.*.product_id' => ['nullable', StrictPositiveInt::rule(), 'exists:products,id'],
-            'items.*.product_category_id' => ['nullable', StrictPositiveInt::rule(), 'exists:product_categories,id'],
+            'items.*.product_id' => ['nullable', StrictPositiveInt::rule()],
+            'items.*.product_category_id' => ['nullable', StrictPositiveInt::rule()],
             'items.*.quantity' => ['nullable', 'numeric', 'min:0'],
             'items.*.unit_price' => ['nullable', 'numeric', 'min:0'],
             'items.*.subtotal' => ['nullable', 'numeric', 'min:0'],
@@ -175,11 +201,33 @@ trait ValidatesSalesPromotionPayload
                 return;
             }
 
+            $productIds = [];
+            $categoryIds = [];
+            $existenceRows = [];
+
             foreach ($items as $index => $item) {
                 if (! is_array($item)) {
                     $validator->errors()->add("items.{$index}", __('sales_promotions.validation.item_invalid'));
 
                     continue;
+                }
+
+                foreach (['product_id', 'product_category_id'] as $key) {
+                    if (! array_key_exists($key, $item) || $item[$key] === null) {
+                        continue;
+                    }
+
+                    $id = is_scalar($item[$key]) ? (int) $item[$key] : 0;
+
+                    if ($id > 0) {
+                        if ($key === 'product_id') {
+                            $productIds[$id] = $id;
+                        } else {
+                            $categoryIds[$id] = $id;
+                        }
+                    }
+
+                    $existenceRows[] = ['index' => $index, 'key' => $key, 'id' => $id];
                 }
 
                 $hasSubtotal = array_key_exists('subtotal', $item) && is_numeric($item['subtotal']);
@@ -193,6 +241,34 @@ trait ValidatesSalesPromotionPayload
                         "items.{$index}.subtotal",
                         __('sales_promotions.validation.item_subtotal_required'),
                     );
+                }
+            }
+
+            $existingProductIds = $productIds === []
+                ? []
+                : Product::query()
+                    ->whereIn('id', array_values($productIds))
+                    ->pluck('id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+            $existingCategoryIds = $categoryIds === []
+                ? []
+                : ProductCategory::query()
+                    ->whereIn('id', array_values($categoryIds))
+                    ->pluck('id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+            foreach ($existenceRows as $row) {
+                $exists = $row['key'] === 'product_id'
+                    ? in_array($row['id'], $existingProductIds, true)
+                    : in_array($row['id'], $existingCategoryIds, true);
+
+                if (! $exists) {
+                    $field = "items.{$row['index']}.{$row['key']}";
+                    $validator->errors()->add($field, __('validation.exists', [
+                        'attribute' => str_replace('_', ' ', $field),
+                    ]));
                 }
             }
         });

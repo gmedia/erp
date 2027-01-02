@@ -1,6 +1,7 @@
 {
     "external_api.branch_forbidden": "This API key is not allowed to access the requested branch.",
     "external_api.reference_not_found": "The referenced customer or product was not found.",
+    "external_api.ambiguous_customer_code": "The customer code matches more than one customer in this company. Use customer_ulid instead.",
     "external_api.validation.after_or_equal": "The :attribute field must be a date after or equal to :date.",
     "external_api.validation.exists": "The selected :attribute is invalid.",
     "external_api.validation.numeric": "The :attribute field must be a number.",

@@ -376,6 +376,50 @@ it('menegakkan Idempotency-Key: wajib, validasi, replay, konflik 409, dan isolas
     patchJson('/api/external/v1/products/IDEM-SKU-003', ['name' => 'Tanpa Key'], $otherHeaders)->assertOk();
 });
 
+it('menolak customer_code ambigu dalam satu perusahaan', function () {
+    $t = extWriteTenant();
+    $foreign = extWriteTenant();
+    [, $headers] = extWriteKey($t['company'], ['sales_orders:write'], $t['branch']);
+
+    $category = extWriteCategory($t['company'], 'CAT-AMB');
+    $unit = extWriteUnit($t['company'], 'PCS');
+    Product::factory()->create([
+        'code' => 'SO-SKU-AMB',
+        'name' => 'Produk Ambigu',
+        'company_id' => $t['company']->id,
+        'branch_id' => $t['branch']->id,
+        'product_category_id' => $category->id,
+        'unit_id' => $unit->id,
+        'type' => 'finished_good',
+        'selling_price' => '100000.00',
+        'status' => 'active',
+    ]);
+
+    extWriteCustomer($t['company'], $t['branch'], 'CUST-AMB');
+    extWriteCustomer($t['company'], $t['branch'], 'CUST-AMB');
+
+    postJson('/api/external/v1/sales-orders', [
+        'customer_code' => 'CUST-AMB',
+        'items' => [['product_code' => 'SO-SKU-AMB', 'quantity' => '1']],
+    ], [...$headers, 'Idempotency-Key' => 'so-amb-001'])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'external_api.ambiguous_customer_code');
+
+    expect(SalesOrder::query()->count())->toBe(0);
+
+    // Kode ganda di perusahaan lain tidak membuat kode milik perusahaan ini ambigu.
+    extWriteCustomer($foreign['company'], $foreign['branch'], 'CUST-AMB-OK');
+    extWriteCustomer($foreign['company'], $foreign['branch'], 'CUST-AMB-OK');
+    extWriteCustomer($t['company'], $t['branch'], 'CUST-AMB-OK');
+
+    postJson('/api/external/v1/sales-orders', [
+        'customer_code' => 'CUST-AMB-OK',
+        'items' => [['product_code' => 'SO-SKU-AMB', 'quantity' => '1']],
+    ], [...$headers, 'Idempotency-Key' => 'so-amb-002'])
+        ->assertCreated()
+        ->assertJsonPath('data.status', 'draft');
+});
+
 it('menyediakan docs/openapi-external-v1.yaml valid dengan seluruh path eksternal terdaftar', function () {
     $path = base_path('docs/openapi-external-v1.yaml');
 

@@ -10,6 +10,7 @@ use App\Models\Product;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
 
 abstract class AbstractProductRequest extends AuthorizedFormRequest
@@ -27,10 +28,16 @@ abstract class AbstractProductRequest extends AuthorizedFormRequest
                 'required',
                 'in:raw_material,work_in_progress,finished_good,purchased_good,service',
             ]),
-            'product_category_id' => $this->withSometimes(['required', 'exists:product_categories,id']),
-            'unit_id' => $this->withSometimes(['required', 'exists:units,id']),
+            'product_category_id' => $this->withSometimes(['required', $this->companyVisibleExistsRule('product_categories')]),
+            'unit_id' => $this->withSometimes(['required', $this->companyVisibleExistsRule('units')]),
             'unit_conversions' => ['sometimes', 'array', 'max:20'],
-            'unit_conversions.*.unit_id' => ['required', 'integer', 'distinct', 'exists:units,id', $this->notStockUnitRule()],
+            'unit_conversions.*.unit_id' => [
+                'required',
+                'integer',
+                'distinct',
+                $this->companyVisibleExistsRule('units'),
+                $this->notStockUnitRule(),
+            ],
             'unit_conversions.*.factor' => ['required', 'numeric', 'decimal:0,4', 'gt:0', 'max:99999999'],
             'branch_id' => $this->withSometimes(['nullable', 'exists:branches,id']),
             'cost' => $this->withSometimes(['required', 'numeric', 'min:0']),
@@ -72,12 +79,34 @@ abstract class AbstractProductRequest extends AuthorizedFormRequest
     {
         $product = $this->route('product');
         $rule = Rule::unique('products', 'code')->ignore($product);
-        $companyId = app(CompanyScopeResolver::class)->resolve($this);
+        $companyId = $this->activeCompanyId();
 
         if ($companyId === null || ($product instanceof Product && $product->company_id === null)) {
             return $rule;
         }
 
         return $rule->where(fn (Builder $query) => Product::limitToCodeScope($query, $companyId));
+    }
+
+    /**
+     * Kategori/satuan milik perusahaan lain ditolak 422; baris global (`company_id` null) tetap boleh.
+     */
+    private function companyVisibleExistsRule(string $table): Exists
+    {
+        $rule = Rule::exists($table, 'id');
+        $companyId = $this->activeCompanyId();
+
+        if ($companyId === null) {
+            return $rule;
+        }
+
+        return $rule->where(fn (Builder $query) => $query
+            ->whereNull('company_id')
+            ->orWhere('company_id', $companyId));
+    }
+
+    private function activeCompanyId(): ?int
+    {
+        return app(CompanyScopeResolver::class)->resolve($this);
     }
 }

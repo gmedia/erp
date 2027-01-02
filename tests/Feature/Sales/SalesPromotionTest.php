@@ -1176,3 +1176,64 @@ test('evaluate memuat hitungan redemption per pelanggan dengan jumlah query terb
         ->and($result['applied_promotions'][0]['promotion_id'])->toBe($promotions[1]->id)
         ->and($queryCount)->toBeLessThanOrEqual(4);
 });
+
+test('validasi banyak produk dan kategori memakai jumlah query terbatas', function () {
+    $company = spCompany();
+    $branch = spBranch($company);
+    Sanctum::actingAs(spBranchUser($branch), ['*']);
+
+    $categories = ProductCategory::factory()->count(3)->create();
+    $products = collect();
+
+    foreach ($categories as $category) {
+        $products->push(spProduct($company, $branch, ['product_category_id' => $category->id]));
+        $products->push(spProduct($company, $branch, ['product_category_id' => $category->id]));
+    }
+
+    $productQueries = static function (callable $callback): int {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $callback();
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        return collect($queries)
+            ->filter(fn (array $query): bool => str_contains($query['query'], 'products')
+                || str_contains($query['query'], 'product_categories'))
+            ->count();
+    };
+
+    $targetPayload = spPayload([
+        'code' => 'PROMO-BANYAK-TARGET',
+        'applies_to' => SalesPromotion::APPLIES_TO_ALL,
+        'targets' => [
+            ...$products->map(fn (Product $product): array => [
+                'target_type' => SalesPromotionTarget::TYPE_PRODUCT,
+                'target_id' => $product->id,
+            ])->all(),
+            ...$categories->map(fn (ProductCategory $category): array => [
+                'target_type' => SalesPromotionTarget::TYPE_CATEGORY,
+                'target_id' => $category->id,
+            ])->all(),
+        ],
+    ]);
+
+    expect($productQueries(fn () => postJson('/api/sales-promotions', $targetPayload)->assertCreated()))
+        ->toBeLessThanOrEqual(10);
+
+    $itemPayload = [
+        'items' => $products->map(fn (Product $product): array => [
+            'product_id' => $product->id,
+            'product_category_id' => $product->product_category_id,
+            'quantity' => '1',
+            'unit_price' => '10000',
+        ])->all(),
+    ];
+
+    expect($productQueries(fn () => postJson('/api/sales-promotions/evaluate', $itemPayload)->assertOk()))
+        ->toBeLessThanOrEqual(10);
+});

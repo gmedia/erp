@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\ApiErrorException;
 use App\Jobs\GenerateCoretaxExportBatchJob;
 use App\Models\Branch;
 use App\Models\CoretaxExportBatch;
@@ -11,6 +12,8 @@ use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\Permission;
+use App\Models\SupplierBill;
+use App\Models\SupplierBillItem;
 use App\Models\SupplierReturn;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
@@ -23,6 +26,7 @@ use App\Services\Tax\CoretaxXmlExporter;
 use App\Support\ExportStorage;
 use Database\Seeders\CoretaxExportTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -767,6 +771,67 @@ test('defense-in-depth: U6 dicabut saat batch antre, job gagal dan tidak menulis
         ->and($invoice->refresh()->coretax_export_batch_id)->toBeNull()
         ->and($invoice->status)->toBe(TaxInvoice::STATUS_READY_TO_EXPORT);
     Storage::disk(ExportStorage::privateDiskName())->assertMissing("coretax-exports/2026/03/{$batch->batch_number}.xml");
+});
+
+test('fallback tax_rule_id tagihan pemasok di-batch dan tetap fail-closed per faktur', function (): void {
+    $branch = Branch::factory()->create();
+    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_VAT_INPUT_CSV, approved: true);
+    $approvedRule = TaxRule::factory()->consultantApproved()->create();
+    $secondApprovedRule = TaxRule::factory()->consultantApproved()->create();
+    $unapprovedRule = TaxRule::factory()->create(['consultant_approved_at' => null]);
+    $rules = [$approvedRule, $secondApprovedRule, $unapprovedRule];
+
+    foreach ($rules as $index => $rule) {
+        $bill = SupplierBill::factory()->confirmed()->create(['branch_id' => $branch->id]);
+        SupplierBillItem::factory()->create([
+            'supplier_bill_id' => $bill->id,
+            'tax_rule_id' => $rule->id,
+        ]);
+        TaxInvoice::factory()->input()->ready()->create([
+            'branch_id' => $branch->id,
+            'source_type' => SupplierBill::class,
+            'source_id' => $bill->id,
+            'document_kind' => TaxInvoice::KIND_FAKTUR_PAJAK,
+            'tax_invoice_number' => sprintf('040-26.%08d', 90000000 + $index),
+            'tax_date' => '2026-03-10',
+            'tax_period_month' => 3,
+            'tax_period_year' => 2026,
+        ]);
+    }
+
+    $batch = coretaxBatch($branch, $template);
+    $resolver = app(CoretaxBatchDatasetResolver::class);
+
+    // Semua aturan disetujui: query rincian dan fallback masing-masing satu kali untuk tiga faktur.
+    $unapprovedRule->forceFill(['consultant_approved_at' => now()])->save();
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $records = $resolver->resolve($batch);
+        $resolver->assertGate($batch, $template, $records);
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($records)->toHaveCount(3)
+        ->and(collect($queries)->filter(fn (array $query): bool => str_contains($query['query'], 'tax_document_lines'))->count())->toBe(1)
+        ->and(collect($queries)->filter(fn (array $query): bool => str_contains($query['query'], 'supplier_bill_items'))->count())->toBe(1);
+
+    // Satu aturan dicabut: seluruh faktur tetap diperiksa dan batch ditolak 422.
+    $unapprovedRule->forceFill(['consultant_approved_at' => null])->save();
+    $exception = null;
+
+    try {
+        $resolver->assertGate($batch, $template, $records);
+    } catch (ApiErrorException $caught) {
+        $exception = $caught;
+    }
+
+    expect($exception)->toBeInstanceOf(ApiErrorException::class)
+        ->and($exception->errorCode)->toBe('coretax_export.tax_rule_u6_required')
+        ->and($exception->getStatusCode())->toBe(422);
 });
 
 // ---------------------------------------------------------------------------

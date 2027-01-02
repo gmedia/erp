@@ -49,6 +49,7 @@ class MirrorCustomerInvoiceToSupplierBillAction
                     (int) $invoice->id,
                     IntercompanyAutoDocLink::TARGET_SUPPLIER_BILL,
                 );
+                $this->assertSourceStatusMirrorable($invoice->status, ['draft', 'cancelled', 'void']);
 
                 /** @var IntercompanyAutoDocRule $lockedRule */
                 $lockedRule = IntercompanyAutoDocRule::query()->whereKey($rule->id)->firstOrFail();

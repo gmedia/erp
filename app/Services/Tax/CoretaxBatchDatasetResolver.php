@@ -208,6 +208,8 @@ class CoretaxBatchDatasetResolver
     private function hasUnapprovedRule(CoretaxExportBatch $batch, Collection $records): bool
     {
         $ruleIds = collect();
+        $withholding = $this->isWithholdingType($batch);
+        $invoiceRuleIds = $withholding ? [] : $this->batchInvoiceRuleIds($records);
 
         foreach ($records as $record) {
             // Baris agregasi Digunggung adalah array DTO: U6 diverifikasi dari `tax_rule_id`
@@ -225,9 +227,9 @@ class CoretaxBatchDatasetResolver
             }
 
             // Baris array lain (payroll) tidak ber-TaxRule sehingga sudah fail-closed di atas.
-            $recordRuleIds = $this->isWithholdingType($batch)
+            $recordRuleIds = $withholding
                 ? $this->slipRuleIds($record)
-                : $this->invoiceRuleIds($record);
+                : $this->resolvedInvoiceRuleIds($record, $invoiceRuleIds);
 
             // Bukti Potong tanpa tax_rule_id valid (0) atau faktur tanpa rincian = fail-closed.
             if ($recordRuleIds->isEmpty() || $recordRuleIds->contains(fn (int $id): bool => $id <= 0)) {
@@ -254,14 +256,110 @@ class CoretaxBatchDatasetResolver
     }
 
     /**
+     * Aturan non-withholding seluruh faktur/nota retur sekaligus, termasuk fallback snapshot
+     * `supplier_bill_items.tax_rule_id` untuk tagihan pemasok tanpa rincian pajak.
+     *
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
+     * @return array<int, list<int>> id faktur => id aturan pajak
+     */
+    private function batchInvoiceRuleIds(Collection $records): array
+    {
+        $invoices = [];
+
+        foreach ($records as $record) {
+            if (is_array($record)) {
+                continue;
+            }
+
+            $invoices[(int) $record->getKey()] = $record;
+
+            if ($record->getAttribute('document_kind') === TaxInvoice::KIND_NOTA_RETUR) {
+                $replaced = $record->getAttribute('replacedTaxInvoice');
+
+                if ($replaced instanceof TaxInvoice) {
+                    $invoices[(int) $replaced->getKey()] = $replaced;
+                }
+            }
+        }
+
+        if ($invoices === []) {
+            return [];
+        }
+
+        $sourceIds = [];
+        $sourceTypes = [];
+
+        foreach ($invoices as $invoice) {
+            $sourceId = (int) $invoice->getAttribute('source_id');
+            $sourceType = (string) $invoice->getAttribute('source_type');
+            $sourceIds[$sourceId] = $sourceId;
+            $sourceTypes[$sourceType] = $sourceType;
+        }
+
+        $linesBySource = [];
+
+        $lines = TaxDocumentLine::query()
+            ->where('is_withholding', false)
+            ->whereIn('taxable_type', array_values($sourceTypes))
+            ->whereIn('taxable_id', array_values($sourceIds))
+            ->get(['branch_id', 'taxable_type', 'taxable_id', 'tax_rule_id']);
+
+        foreach ($lines as $line) {
+            $key = $this->invoiceSourceKey($line->branch_id, (string) $line->taxable_type, (int) $line->taxable_id);
+            $linesBySource[$key][] = (int) $line->tax_rule_id;
+        }
+
+        $ownRuleIds = [];
+
+        foreach ($invoices as $id => $invoice) {
+            $key = $this->invoiceSourceKey(
+                $invoice->getAttribute('branch_id'),
+                (string) $invoice->getAttribute('source_type'),
+                (int) $invoice->getAttribute('source_id'),
+            );
+            $ownRuleIds[$id] = array_values(array_unique($linesBySource[$key] ?? []));
+        }
+
+        $billIds = [];
+
+        foreach ($invoices as $id => $invoice) {
+            if ($ownRuleIds[$id] === [] && $invoice->getAttribute('source_type') === SupplierBill::class) {
+                $billIds[(int) $invoice->getAttribute('source_id')] = (int) $invoice->getAttribute('source_id');
+            }
+        }
+
+        if ($billIds !== []) {
+            $fallbackByBill = [];
+
+            $items = SupplierBillItem::query()
+                ->whereIn('supplier_bill_id', array_values($billIds))
+                ->whereNotNull('tax_rule_id')
+                ->get(['supplier_bill_id', 'tax_rule_id']);
+
+            foreach ($items as $item) {
+                $fallbackByBill[(int) $item->supplier_bill_id][] = (int) $item->tax_rule_id;
+            }
+
+            foreach ($invoices as $id => $invoice) {
+                if ($ownRuleIds[$id] === [] && $invoice->getAttribute('source_type') === SupplierBill::class) {
+                    $ownRuleIds[$id] = array_values(array_unique($fallbackByBill[(int) $invoice->getAttribute('source_id')] ?? []));
+                }
+            }
+        }
+
+        return $ownRuleIds;
+    }
+
+    /**
      * Aturan non-withholding milik satu faktur/nota retur (cabang sama). Nota retur tanpa rincian
      * sendiri mewarisi rincian dari faktur asal.
      *
+     * @param  array<int, list<int>>  $ownRuleIds
      * @return Collection<int, int>
      */
-    private function invoiceRuleIds(Model $invoice): Collection
+    private function resolvedInvoiceRuleIds(Model $invoice, array $ownRuleIds): Collection
     {
-        $ownIds = $this->lineRuleIds($invoice);
+        $ownIds = collect($ownRuleIds[(int) $invoice->getKey()] ?? []);
 
         if ($ownIds->isNotEmpty() || $invoice->getAttribute('document_kind') !== TaxInvoice::KIND_NOTA_RETUR) {
             return $ownIds;
@@ -269,35 +367,14 @@ class CoretaxBatchDatasetResolver
 
         $replaced = $invoice->getAttribute('replacedTaxInvoice');
 
-        return $replaced instanceof TaxInvoice ? $this->lineRuleIds($replaced) : collect();
+        return $replaced instanceof TaxInvoice
+            ? collect($ownRuleIds[(int) $replaced->getKey()] ?? [])
+            : collect();
     }
 
-    /**
-     * @return Collection<int, int>
-     */
-    private function lineRuleIds(Model $invoice): Collection
+    private function invoiceSourceKey(mixed $branchId, string $type, int $sourceId): string
     {
-        $ids = TaxDocumentLine::query()
-            ->where('branch_id', $invoice->getAttribute('branch_id'))
-            ->where('taxable_type', (string) $invoice->getAttribute('source_type'))
-            ->where('taxable_id', (int) $invoice->getAttribute('source_id'))
-            ->where('is_withholding', false)
-            ->pluck('tax_rule_id')
-            ->map(fn ($id): int => (int) $id)
-            ->unique()
-            ->values();
-
-        if ($ids->isNotEmpty() || $invoice->getAttribute('source_type') !== SupplierBill::class) {
-            return $ids;
-        }
-
-        return SupplierBillItem::query()
-            ->where('supplier_bill_id', (int) $invoice->getAttribute('source_id'))
-            ->whereNotNull('tax_rule_id')
-            ->pluck('tax_rule_id')
-            ->map(fn ($id): int => (int) $id)
-            ->unique()
-            ->values();
+        return ($branchId === null ? 'null' : (string) (int) $branchId) . '|' . $type . '|' . $sourceId;
     }
 
     private function isWithholdingType(CoretaxExportBatch $batch): bool
