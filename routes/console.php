@@ -11,6 +11,7 @@ use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CleanupSocialLoginTickets;
 use App\Console\Commands\FillSalesBackordersCommand;
+use App\Console\Commands\GenerateScheduledAssetMaintenancesCommand;
 use App\Console\Commands\PruneApiKeyUsageLogsCommand;
 use App\Console\Commands\PruneExpiredFieldSalesVisitsCommand;
 use App\Console\Commands\PruneStaleDeviceTokens;
@@ -219,6 +220,11 @@ Schedule::command('uploads:cleanup')
 
 Schedule::command('vehicle-loans:cleanup')->dailyAt('02:00');
 Schedule::command('vehicle-loans:notify-overdue')->everyThirtyMinutes();
+
+Schedule::command(GenerateScheduledAssetMaintenancesCommand::class)
+    ->dailyAt('06:00')
+    ->withoutOverlapping()
+    ->name('generate-scheduled-asset-maintenances');
 
 Artisan::command('approvals:repair-missing-steps {--dry-run : Audit only without writing data}', function () {
     $report = app(RepairMissingApprovalStepsAction::class)->execute(

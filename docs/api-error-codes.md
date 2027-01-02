@@ -1102,6 +1102,17 @@ Insiden milik perusahaan atau cabang lain dijawab 404. Kesalahan isian lain (min
 
 Kunci pesan ada di `lang/{en,id}/personal_data_incidents.json` (`personal_data_incident.error.*`).
 
+## Jadwal pemeliharaan aset (#2293)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `asset_maintenance_schedule.inactive` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | Inactive maintenance schedules cannot generate records. |
+| `asset_maintenance_schedule.not_due` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | This maintenance schedule is not due yet. |
+| `asset_maintenance_schedule.already_generated` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | Maintenance has already been generated for this due date. |
+| `asset_maintenance_schedule.asset_unavailable` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | The asset for this schedule is no longer available. |
+
+Jadwal perusahaan atau cabang lain dijawab 404. Rujukan `asset_id` atau `assigned_to_employee_id` milik perusahaan lain pada payload tulis dijawab 403 `company.scope_forbidden`. Kunci pesan ada di `lang/{en,id}/asset_maintenance_schedules.json` (`asset_maintenance_schedule.error.*`).
+
 ## Promosi penjualan & kupon (#2302)
 
 | error_code | HTTP | Endpoint | Pesan (en) |

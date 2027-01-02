@@ -27,6 +27,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/supplier-categories': 'master-data',
     '/pipelines': 'pipeline',
     '/asset-depreciation-runs': 'depreciation-run',
+    '/asset-maintenance-schedules': 'asset-maintenance-schedules',
     '/customer-invoices': 'accounts-receivable#faktur-pelanggan',
     '/ar-receipts': 'accounts-receivable#penerimaan-piutang',
     '/customer-down-payments': 'accounts-receivable#uang-muka-pelanggan',

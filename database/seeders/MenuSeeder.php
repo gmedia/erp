@@ -2390,13 +2390,19 @@ class MenuSeeder extends Seeder
     private function createMenus(array $items, ?Menu $parent = null)
     {
         foreach ($items as $item) {
+            $resolvedParent = $parent;
+
+            if ($resolvedParent === null && isset($item['parent']) && is_string($item['parent']) && $item['parent'] !== '') {
+                $resolvedParent = Menu::where('name', $item['parent'])->first();
+            }
+
             $newParent = Menu::updateOrCreate([
                 'name' => $item['name'],
             ], [
                 'display_name' => $item['display_name'],
                 'icon' => $item['icon'],
                 'url' => $item['url'],
-                'parent_id' => $parent?->id,
+                'parent_id' => $resolvedParent?->id,
             ]);
 
             $permissionIds = collect($item['permissions'])
