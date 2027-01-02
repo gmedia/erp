@@ -373,3 +373,46 @@ export interface PortalAccountPayload {
     password?: string;
     is_active: boolean;
 }
+
+export interface PortalSupportTicketComment {
+    ulid: string;
+    author_type: 'staff' | 'customer';
+    author_name: string | null;
+    body: string;
+    created_at: string | null;
+}
+
+export interface PortalSupportTicket {
+    ulid: string;
+    ticket_number: string;
+    subject: string;
+    description: string;
+    category: string;
+    priority: string;
+    status: string;
+    sla_state: string;
+    first_response_due_at: string;
+    resolution_due_at: string;
+    first_responded_at: string | null;
+    resolved_at: string | null;
+    closed_at: string | null;
+    customer_invoice: {
+        ulid: string;
+        invoice_number: string | null;
+    } | null;
+    sales_order: { ulid: string; order_number: string } | null;
+    comments_count: number;
+    created_at: string | null;
+    updated_at: string | null;
+}
+
+export interface PortalSupportTicketDetail extends PortalSupportTicket {
+    comments: PortalSupportTicketComment[];
+}
+
+export interface PortalSupportTicketCreatePayload {
+    subject: string;
+    description: string;
+    category: string;
+    priority: string;
+}

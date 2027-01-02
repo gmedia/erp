@@ -203,5 +203,20 @@
     "sales_promotions.validation.target_required": "Add at least one matching target.",
     "sales_promotions.validation.item_invalid": "Each item must be a valid object.",
     "sales_promotions.validation.item_subtotal_required": "Each item needs a subtotal or quantity and unit price.",
-    "sales_promotions.validation.exists": "The selected :attribute is invalid."
+    "sales_promotions.validation.exists": "The selected :attribute is invalid.",
+    "sales_promotions.redeem.title": "Redeem Coupon",
+    "sales_promotions.redeem.description": "Apply coupon {code} to a sales document and record its usage.",
+    "sales_promotions.redeem.subtotal": "Subtotal",
+    "sales_promotions.redeem.customer_id": "Customer ID",
+    "sales_promotions.redeem.customer_placeholder": "Optional customer ID",
+    "sales_promotions.redeem.reference_type": "Reference Type",
+    "sales_promotions.redeem.reference_sales_order": "Sales Order",
+    "sales_promotions.redeem.reference_customer_invoice": "Customer Invoice",
+    "sales_promotions.redeem.reference_manual": "Manual",
+    "sales_promotions.redeem.reference_code": "Reference Code",
+    "sales_promotions.redeem.reference_code_placeholder": "e.g. SO-2027-0001",
+    "sales_promotions.redeem.submit": "Redeem",
+    "sales_promotions.redeem.submitting": "Redeeming...",
+    "sales_promotions.redeem.invalid_subtotal": "Enter a valid subtotal.",
+    "sales_promotions.redeem.toast_success": "Coupon redeemed: {amount}"
 }

@@ -29,10 +29,12 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { usePermissions } from '@/hooks/usePermissions';
 import { toDateInputValue } from '@/utils/date-format';
 import { formatDate } from '@/utils/formatters';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { SalesPromotionRedeemDialog } from './SalesPromotionRedeemDialog';
 import type { SalesPromotion, SalesPromotionCoupon } from './types';
 import { useSalesPromotionMutations } from './useSalesPromotions';
 
@@ -69,9 +71,13 @@ export function SalesPromotionCouponsSection({
     canEdit,
 }: Readonly<SalesPromotionCouponsSectionProps>) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
     const { createCoupon, updateCoupon } = useSalesPromotionMutations();
     const coupons = promotion.coupons ?? [];
+    const canRedeem = can('sales_promotion.redeem');
     const [dialog, setDialog] = useState<CouponDialogState | null>(null);
+    const [redeemCoupon, setRedeemCoupon] =
+        useState<SalesPromotionCoupon | null>(null);
     const [code, setCode] = useState('');
     const [maxUses, setMaxUses] = useState('');
     const [expiresAt, setExpiresAt] = useState('');
@@ -204,7 +210,7 @@ export function SalesPromotionCouponsSection({
                                                 'sales_promotions.coupons.active',
                                             )}
                                         </TableHead>
-                                        {canEdit ? (
+                                        {canEdit || canRedeem ? (
                                             <TableHead className="text-right">
                                                 {t(
                                                     'sales_promotions.column.actions',
@@ -277,20 +283,42 @@ export function SalesPromotionCouponsSection({
                                                     </Badge>
                                                 </div>
                                             </TableCell>
-                                            {canEdit ? (
+                                            {canEdit || canRedeem ? (
                                                 <TableCell className="text-right">
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        size="sm"
-                                                        onClick={() =>
-                                                            openEdit(coupon)
-                                                        }
-                                                    >
-                                                        {t(
-                                                            'sales_promotions.action.edit',
-                                                        )}
-                                                    </Button>
+                                                    <div className="flex justify-end gap-2">
+                                                        {canRedeem ? (
+                                                            <Button
+                                                                type="button"
+                                                                variant="secondary"
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    setRedeemCoupon(
+                                                                        coupon,
+                                                                    )
+                                                                }
+                                                            >
+                                                                {t(
+                                                                    'sales_promotions.redeem.submit',
+                                                                )}
+                                                            </Button>
+                                                        ) : null}
+                                                        {canEdit ? (
+                                                            <Button
+                                                                type="button"
+                                                                variant="secondary"
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    openEdit(
+                                                                        coupon,
+                                                                    )
+                                                                }
+                                                            >
+                                                                {t(
+                                                                    'sales_promotions.action.edit',
+                                                                )}
+                                                            </Button>
+                                                        ) : null}
+                                                    </div>
                                                 </TableCell>
                                             ) : null}
                                         </TableRow>
@@ -345,12 +373,13 @@ export function SalesPromotionCouponsSection({
                                               })
                                             : '—'}
                                     </p>
-                                    {canEdit ? (
-                                        <div className="flex items-center justify-between gap-2">
+                                    {canEdit || canRedeem ? (
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
                                             <Switch
                                                 checked={coupon.is_active}
                                                 disabled={
-                                                    updateCoupon.isPending
+                                                    updateCoupon.isPending ||
+                                                    !canEdit
                                                 }
                                                 aria-label={t(
                                                     'sales_promotions.coupons.active',
@@ -365,16 +394,38 @@ export function SalesPromotionCouponsSection({
                                                     })
                                                 }
                                             />
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={() => openEdit(coupon)}
-                                            >
-                                                {t(
-                                                    'sales_promotions.action.edit',
-                                                )}
-                                            </Button>
+                                            <div className="flex gap-2">
+                                                {canRedeem ? (
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setRedeemCoupon(
+                                                                coupon,
+                                                            )
+                                                        }
+                                                    >
+                                                        {t(
+                                                            'sales_promotions.redeem.submit',
+                                                        )}
+                                                    </Button>
+                                                ) : null}
+                                                {canEdit ? (
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            openEdit(coupon)
+                                                        }
+                                                    >
+                                                        {t(
+                                                            'sales_promotions.action.edit',
+                                                        )}
+                                                    </Button>
+                                                ) : null}
+                                            </div>
                                         </div>
                                     ) : null}
                                 </div>
@@ -479,6 +530,19 @@ export function SalesPromotionCouponsSection({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            {redeemCoupon ? (
+                <SalesPromotionRedeemDialog
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setRedeemCoupon(null);
+                        }
+                    }}
+                    promotion={promotion}
+                    coupon={redeemCoupon}
+                />
+            ) : null}
         </Card>
     );
 }

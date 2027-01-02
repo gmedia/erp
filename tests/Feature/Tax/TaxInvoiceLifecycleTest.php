@@ -612,7 +612,12 @@ describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero 
         $branch = Branch::factory()->create();
         $fiscalYear = taxInvoiceFiscalYear('2026');
         $draftOutput = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
-        $readyInput = TaxInvoice::factory()->input()->ready()->create(['branch_id' => $branch->id]);
+        $readyInput = TaxInvoice::factory()->input()->ready()->create([
+            'branch_id' => $branch->id,
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 3,
+            'tax_period_year' => 2026,
+        ]);
         $creditNote = CreditNote::factory()->create([
             'branch_id' => $branch->id,
             'fiscal_year_id' => $fiscalYear->id,
@@ -645,6 +650,9 @@ describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero 
         ]);
         $nota = TaxInvoice::factory()->create([
             'branch_id' => $branch->id,
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 3,
+            'tax_period_year' => 2026,
             'direction' => TaxInvoice::DIRECTION_OUTPUT,
             'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
             'source_type' => CreditNote::class,
@@ -666,6 +674,9 @@ describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero 
         // Kumulatif PPnBM: 60 (nota ini) + 60 (nota lain) = 120 > 100 asal -> ditolak.
         TaxInvoice::factory()->create([
             'branch_id' => $branch->id,
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 3,
+            'tax_period_year' => 2026,
             'direction' => TaxInvoice::DIRECTION_OUTPUT,
             'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
             'source_type' => CreditNote::class,
@@ -716,6 +727,9 @@ describe('Review PR #975: keunikan nomor, batas nota retur, kunci periode, zero 
         $original = taxInvoiceOutput($branch, ['status' => TaxInvoice::STATUS_DRAFT]);
         TaxInvoice::factory()->create([
             'branch_id' => $branch->id,
+            'tax_date' => '2026-03-15',
+            'tax_period_month' => 3,
+            'tax_period_year' => 2026,
             'source_type' => $original->source_type,
             'source_id' => $original->source_id,
             'replaced_tax_invoice_id' => $original->id,
