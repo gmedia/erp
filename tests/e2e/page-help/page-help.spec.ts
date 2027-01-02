@@ -129,13 +129,36 @@ test('hides help button when contextual help is disabled in admin settings', asy
         });
         expect(disableResponse.ok()).toBeTruthy();
 
+        const reloadMe = page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname === '/api/me' &&
+                response.request().method() === 'GET',
+            { timeout: 30000 },
+        );
         await page.reload();
+        const meResponse = await reloadMe;
+        await expectResponseOk(meResponse);
+        const me = (await meResponse.json()) as {
+            contextualHelpEnabled?: boolean;
+        };
+        expect(me.contextualHelpEnabled).toBe(false);
+
         await expect(page.getByTestId(HELP_BUTTON)).toHaveCount(0);
     } finally {
-        await page.request.put('/api/admin-settings', {
+        const restoreResponse = await page.request.put('/api/admin-settings', {
             headers,
             data: { contextual_help_enabled: '1' },
         });
+        expect(restoreResponse.ok()).toBeTruthy();
+
+        const restoredMeResponse = await page.request.get('/api/me', {
+            headers,
+        });
+        expect(restoredMeResponse.ok()).toBeTruthy();
+        const restoredMe = (await restoredMeResponse.json()) as {
+            contextualHelpEnabled?: boolean;
+        };
+        expect(restoredMe.contextualHelpEnabled).toBe(true);
     }
 });
 

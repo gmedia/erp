@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -44,6 +45,8 @@ class Setting extends Model
 
     public const SHARED_SETTINGS_CACHE_KEY = 'app.shared_settings';
 
+    public const SHARED_SETTINGS_VERSION_KEY = 'app.shared_settings_version';
+
     /**
      * Canonical settings batch used by the `/api/me` bootstrap payload.
      *
@@ -60,6 +63,8 @@ class Setting extends Model
         'number_format_hide_decimal',
         'contextual_help_enabled',
     ];
+
+    private const SHARED_SETTINGS_CACHE_TTL_SECONDS = 300;
 
     /**
      * The attributes that are mass assignable.
@@ -101,22 +106,24 @@ class Setting extends Model
             return [];
         }
 
-        $cached = Cache::get(self::SHARED_SETTINGS_CACHE_KEY);
+        $version = self::sharedSettingsCacheVersion();
+        $cached = self::readSharedSettingsCache($version);
 
-        if (! is_array($cached)) {
-            /** @var array<string, mixed> $cached */
-            $cached = Cache::remember(
-                self::SHARED_SETTINGS_CACHE_KEY,
-                now()->addSeconds(300),
-                static fn (): array => self::loadSettingValues($keys),
-            );
-        } else {
-            $missing = array_values(array_diff($keys, array_keys($cached)));
+        if ($cached === null) {
+            $values = self::loadSettingValues($keys);
+            self::writeSharedSettingsCache($version, $values);
 
-            if ($missing !== []) {
-                $cached = array_merge($cached, self::loadSettingValues($missing));
-                Cache::put(self::SHARED_SETTINGS_CACHE_KEY, $cached, now()->addSeconds(300));
-            }
+            /** @var array<string, mixed> $result */
+            $result = array_intersect_key($values, array_flip($keys));
+
+            return $result;
+        }
+
+        $missing = array_values(array_diff($keys, array_keys($cached)));
+
+        if ($missing !== []) {
+            $cached = array_merge($cached, self::loadSettingValues($missing));
+            self::writeSharedSettingsCache($version, $cached);
         }
 
         /** @var array<string, mixed> $result */
@@ -127,6 +134,9 @@ class Setting extends Model
 
     public static function clearSharedCache(): void
     {
+        // Rotate the generation before forgetting so any in-flight reader that
+        // already loaded stale rows can never publish them as the current cache.
+        Cache::forever(self::SHARED_SETTINGS_VERSION_KEY, Str::uuid()->toString());
         Cache::forget(self::SHARED_SETTINGS_CACHE_KEY);
         Cache::forget('app.company_name');
         Cache::forget('app.favicon');
@@ -271,6 +281,58 @@ class Setting extends Model
 
             return null;
         }
+    }
+
+    private static function sharedSettingsCacheVersion(): string
+    {
+        $version = Cache::get(self::SHARED_SETTINGS_VERSION_KEY);
+
+        if (is_string($version) && $version !== '') {
+            return $version;
+        }
+
+        return is_int($version) ? (string) $version : '0';
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function readSharedSettingsCache(string $version): ?array
+    {
+        $cached = Cache::get(self::SHARED_SETTINGS_CACHE_KEY);
+
+        if (! is_array($cached)
+            || ($cached['version'] ?? null) !== $version
+            || ! is_array($cached['values'] ?? null)) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $values */
+        $values = $cached['values'];
+
+        return $values;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private static function writeSharedSettingsCache(string $version, array $values): void
+    {
+        // Skip the write when clearSharedCache() rotated the version while this
+        // reader was loading rows. Even if the rotation lands right after this
+        // check, the payload carries the old version and is rejected on read.
+        if (self::sharedSettingsCacheVersion() !== $version) {
+            return;
+        }
+
+        Cache::put(
+            self::SHARED_SETTINGS_CACHE_KEY,
+            [
+                'version' => $version,
+                'values' => $values,
+            ],
+            now()->addSeconds(self::SHARED_SETTINGS_CACHE_TTL_SECONDS),
+        );
     }
 
     /**

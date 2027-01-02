@@ -2,7 +2,10 @@
 
 use App\Models\Setting;
 use Database\Seeders\SettingSampleDataSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class)->group('admin-settings');
 
@@ -145,5 +148,60 @@ describe('Setting Model', function () {
     test('model has correct fillable attributes', function () {
         $setting = new Setting;
         expect($setting->getFillable())->toBe(['group', 'key', 'value', 'type']);
+    });
+
+    test('clearSharedCache rotates the shared cache version', function () {
+        Setting::clearSharedCache();
+        $first = Cache::get(Setting::SHARED_SETTINGS_VERSION_KEY);
+
+        Setting::clearSharedCache();
+        $second = Cache::get(Setting::SHARED_SETTINGS_VERSION_KEY);
+
+        expect($first)->toBeString()->not->toBeEmpty()
+            ->and($second)->toBeString()->not->toBeEmpty()
+            ->and($second)->not->toBe($first);
+    });
+
+    test('getManyCached never resurrects a stale read after a concurrent setting update', function () {
+        Setting::clearSharedCache();
+        Cache::forget(Setting::SHARED_SETTINGS_CACHE_KEY);
+
+        $triggered = false;
+
+        DB::listen(function (QueryExecuted $query) use (&$triggered): void {
+            if ($triggered) {
+                return;
+            }
+
+            $isSettingsLookup = str_contains($query->sql, 'settings')
+                && in_array('contextual_help_enabled', $query->bindings, true);
+
+            if (! $isSettingsLookup) {
+                return;
+            }
+
+            $triggered = true;
+
+            // Simulate a writer committing after this reader captured the cache
+            // version and started loading the old row from the database.
+            Setting::set('contextual_help_enabled', false);
+        });
+
+        $stale = Setting::getManyCached(['contextual_help_enabled']);
+
+        expect($triggered)->toBeTrue()
+            ->and($stale['contextual_help_enabled'])->toBeTrue();
+
+        expect(Setting::getManyCached(['contextual_help_enabled'])['contextual_help_enabled'])
+            ->toBeFalse();
+    });
+
+    test('forgetting the shared settings cache key directly reloads fresh values', function () {
+        expect(Setting::getManyCached(['company_name'])['company_name'])->toBe('PT Nusantara Sejahtera');
+
+        Setting::query()->where('key', 'company_name')->update(['value' => 'Perusahaan Baru']);
+        Cache::forget(Setting::SHARED_SETTINGS_CACHE_KEY);
+
+        expect(Setting::getManyCached(['company_name'])['company_name'])->toBe('Perusahaan Baru');
     });
 });
