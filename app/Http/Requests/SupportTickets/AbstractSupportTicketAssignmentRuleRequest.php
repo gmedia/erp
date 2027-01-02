@@ -47,7 +47,7 @@ abstract class AbstractSupportTicketAssignmentRuleRequest extends AuthorizedForm
                 StrictPositiveInt::rule(),
                 Rule::exists('users', 'id'),
             ]),
-            'sort_order' => $this->withSometimes(['nullable', 'integer', 'min:0', 'max:1000000']),
+            'sort_order' => $this->withSometimes(['integer', 'min:0', 'max:1000000']),
             'is_active' => $this->withSometimes(['boolean']),
         ];
     }

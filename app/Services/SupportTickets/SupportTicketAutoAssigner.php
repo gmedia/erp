@@ -45,7 +45,7 @@ final class SupportTicketAutoAssigner
             ->get();
 
         foreach ($rules as $rule) {
-            if ($this->eligibility->isEligible((int) $rule->assignee_id, $companyId)) {
+            if ($this->eligibility->isEligible((int) $rule->assignee_id, $companyId, $branchId)) {
                 return $rule;
             }
         }

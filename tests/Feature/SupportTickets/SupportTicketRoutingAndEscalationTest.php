@@ -89,7 +89,7 @@ function routingWorld(): array
         'support_ticket.view_escalations',
     ]);
     $assignee = routingStaffUser($company, $branchA, ['support_ticket']);
-    $escalationTarget = routingStaffUser($company, null, ['support_ticket']);
+    $escalationTarget = routingStaffUser($company, $branchA, ['support_ticket']);
     $branchAStaff = routingStaffUser($company, $branchA, [
         'support_ticket',
         'support_ticket.create',
@@ -149,6 +149,17 @@ test('routing rule CRUD enforces permissions and ULID-only binding', function ()
     expect($ulid)->toBeString()->toHaveLength(26)
         ->and($created->json('data.assignee.name'))->toBe($world['assignee']->name)
         ->and($created->json('data.escalation_target.name'))->toBe($world['escalation_target']->name);
+
+    putJson("/api/support-tickets/assignment-rules/{$ulid}", ['sort_order' => null])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['sort_order']);
+
+    postJson('/api/support-tickets/assignment-rules', routingRulePayload([
+        'assignee_id' => $world['assignee']->id,
+        'sort_order' => null,
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['sort_order']);
 
     getJson('/api/support-tickets/assignment-rules')
         ->assertOk()
@@ -453,6 +464,84 @@ test('auto-assignment honors precedence, sort order, manual assignee, portal tic
         ->and($portalTicket->assignment_rule_id)->toBe($specificRule->id);
 });
 
+test('auto-assignment skips assignees moved to another branch in favor of next eligible rule or fallback', function (): void {
+    $world = routingWorld();
+    $company = $world['company'];
+
+    $movedUser = routingStaffUser($company, $world['branch_a'], ['support_ticket']);
+    $fallbackUser = routingStaffUser($company, $world['branch_a'], ['support_ticket']);
+
+    Sanctum::actingAs($world['manager'], ['*']);
+
+    $createRule = function (array $payload) use ($world): SupportTicketAssignmentRule {
+        $ulid = postJson('/api/support-tickets/assignment-rules', routingRulePayload([
+            'assignee_id' => $world['assignee']->id,
+            ...$payload,
+        ]))->assertCreated()->json('data.ulid');
+
+        return SupportTicketAssignmentRule::query()->where('ulid', $ulid)->firstOrFail();
+    };
+
+    $movedBillingRule = $createRule([
+        'name' => 'Billing moved assignee',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'billing',
+        'priority' => 'high',
+        'assignee_id' => $movedUser->id,
+        'sort_order' => 1,
+    ]);
+    $fallbackBillingRule = $createRule([
+        'name' => 'Billing fallback assignee',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'billing',
+        'priority' => 'high',
+        'assignee_id' => $fallbackUser->id,
+        'sort_order' => 200,
+    ]);
+    $movedTechnicalRule = $createRule([
+        'name' => 'Technical moved assignee',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'technical',
+        'priority' => 'normal',
+        'assignee_id' => $movedUser->id,
+        'sort_order' => 1,
+    ]);
+
+    $movedEmployee = Employee::query()->where('user_id', $movedUser->id)->firstOrFail();
+    Employment::query()
+        ->where('employee_id', $movedEmployee->id)
+        ->where('is_current', true)
+        ->update(['branch_id' => $world['branch_b']->id]);
+
+    $billingUlid = postJson('/api/support-tickets', [
+        'subject' => 'Branch A billing after transfer',
+        'description' => 'Should skip the transferred assignee.',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'billing',
+        'priority' => 'high',
+        'customer_id' => $world['customer_a']->id,
+    ])->assertCreated()->json('data.ulid');
+
+    $billingTicket = SupportTicket::query()->where('ulid', $billingUlid)->firstOrFail();
+    expect($billingTicket->assigned_to_user_id)->toBe($fallbackUser->id)
+        ->and($billingTicket->assignment_rule_id)->toBe($fallbackBillingRule->id)
+        ->and($billingTicket->assignment_rule_id)->not->toBe($movedBillingRule->id);
+
+    $technicalUlid = postJson('/api/support-tickets', [
+        'subject' => 'Branch A technical after transfer',
+        'description' => 'No eligible rule remains.',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'technical',
+        'priority' => 'normal',
+        'customer_id' => $world['customer_a']->id,
+    ])->assertCreated()->json('data.ulid');
+
+    $technicalTicket = SupportTicket::query()->where('ulid', $technicalUlid)->firstOrFail();
+    expect($technicalTicket->assigned_to_user_id)->toBeNull()
+        ->and($technicalTicket->assignment_rule_id)->toBeNull()
+        ->and($technicalTicket->assignment_rule_id)->not->toBe($movedTechnicalRule->id);
+});
+
 test('SLA escalation creates warning and breach records with priority bump, notification, and idempotent reruns', function (): void {
     $t0 = Carbon::parse('2027-02-01 09:00:00');
     Carbon::setTestNow($t0);
@@ -562,6 +651,106 @@ test('SLA escalation creates warning and breach records with priority bump, noti
     $this->artisan('support-tickets:escalate-sla')->assertSuccessful();
     expect(SupportTicketEscalation::query()->where('support_ticket_id', $ticket->id)->count())->toBe(4)
         ->and(DatabaseNotification::query()->where('notifiable_id', $world['escalation_target']->id)->count())->toBe(4);
+});
+
+test('SLA escalation resolves manual ticket notification target before bumping priority', function (): void {
+    $t0 = Carbon::parse('2027-04-01 09:00:00');
+    Carbon::setTestNow($t0);
+
+    $world = routingWorld();
+    $targetNormal = routingStaffUser($world['company'], $world['branch_a'], ['support_ticket']);
+    $targetHigh = routingStaffUser($world['company'], $world['branch_a'], ['support_ticket']);
+
+    Sanctum::actingAs($world['manager'], ['*']);
+
+    postJson('/api/support-tickets/assignment-rules', routingRulePayload([
+        'name' => 'Billing normal target',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'billing',
+        'priority' => 'normal',
+        'assignee_id' => $world['assignee']->id,
+        'escalation_target_id' => $targetNormal->id,
+        'sort_order' => 10,
+    ]))->assertCreated();
+
+    postJson('/api/support-tickets/assignment-rules', routingRulePayload([
+        'name' => 'Billing high target',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'billing',
+        'priority' => 'high',
+        'assignee_id' => $world['assignee']->id,
+        'escalation_target_id' => $targetHigh->id,
+        'sort_order' => 10,
+    ]))->assertCreated();
+
+    $ticketUlid = postJson('/api/support-tickets', [
+        'subject' => 'Manual billing ticket',
+        'description' => 'Assigned manually before routing rules apply.',
+        'branch_id' => $world['branch_a']->id,
+        'category' => 'billing',
+        'priority' => 'normal',
+        'assigned_to_user_id' => $world['assignee']->id,
+        'customer_id' => $world['customer_a']->id,
+    ])->assertCreated()->json('data.ulid');
+
+    $ticket = SupportTicket::query()->where('ulid', $ticketUlid)->firstOrFail();
+    expect($ticket->assignment_rule_id)->toBeNull()
+        ->and($ticket->assigned_to_user_id)->toBe($world['assignee']->id);
+
+    Carbon::setTestNow($t0->copy()->addHours(8));
+    $this->artisan('support-tickets:escalate-sla')->assertSuccessful();
+
+    $breach = SupportTicketEscalation::query()
+        ->where('support_ticket_id', $ticket->id)
+        ->where('sla_type', 'response')
+        ->where('level', 'breach')
+        ->firstOrFail();
+
+    expect($breach->escalated_to_user_id)->toBe($targetNormal->id)
+        ->and($breach->previous_priority)->toBe('normal')
+        ->and($breach->new_priority)->toBe('high')
+        ->and($ticket->fresh()->priority)->toBe('high');
+});
+
+test('deleting an escalated ticket is blocked while non-escalated open tickets remain deletable', function (): void {
+    $t0 = Carbon::parse('2027-05-01 09:00:00');
+    Carbon::setTestNow($t0);
+
+    $world = routingWorld();
+    Sanctum::actingAs($world['manager'], ['*']);
+
+    $escalatedUlid = postJson('/api/support-tickets', [
+        'subject' => 'Escalated ticket',
+        'description' => 'Has SLA escalation history.',
+        'branch_id' => $world['branch_a']->id,
+        'priority' => 'normal',
+        'customer_id' => $world['customer_a']->id,
+    ])->assertCreated()->json('data.ulid');
+
+    $ticket = SupportTicket::query()->where('ulid', $escalatedUlid)->firstOrFail();
+
+    Carbon::setTestNow($t0->copy()->addHours(8));
+    $this->artisan('support-tickets:escalate-sla')->assertSuccessful();
+
+    $escalation = SupportTicketEscalation::query()->where('support_ticket_id', $ticket->id)->firstOrFail();
+
+    deleteJson("/api/support-tickets/{$escalatedUlid}")
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'support_ticket.has_escalations');
+
+    expect(SupportTicket::query()->whereKey($ticket->id)->exists())->toBeTrue()
+        ->and(SupportTicketEscalation::query()->whereKey($escalation->id)->exists())->toBeTrue();
+
+    $plainUlid = postJson('/api/support-tickets', [
+        'subject' => 'Plain open ticket',
+        'description' => 'No escalation history.',
+        'branch_id' => $world['branch_a']->id,
+        'priority' => 'normal',
+        'customer_id' => $world['customer_a']->id,
+    ])->assertCreated()->json('data.ulid');
+
+    deleteJson("/api/support-tickets/{$plainUlid}")->assertOk();
+    expect(SupportTicket::query()->where('ulid', $plainUlid)->exists())->toBeFalse();
 });
 
 test('SLA escalation skips resolved and closed tickets, supports dry-run and company filter', function (): void {

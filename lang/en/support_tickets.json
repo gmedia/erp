@@ -1,6 +1,7 @@
 {
     "menu.support_tickets": "Support Tickets",
     "support_ticket.error.closed": "Closed support tickets cannot be modified or replied to.",
+    "support_ticket.error.has_escalations": "Support tickets with SLA escalation history cannot be deleted.",
     "support_ticket.error.invalid_transition": "Cannot transition support ticket from \":from\" to \":to\".",
     "support_ticket.error.only_open_deletable": "Only open support tickets can be deleted.",
     "support_ticket.error.routing_rule_in_use": "This routing rule is still used by support tickets and cannot be deleted.",

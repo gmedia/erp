@@ -138,9 +138,13 @@ final class SupportTicketAction
                 );
             }
 
-            SupportTicketEscalation::query()
-                ->where('support_ticket_id', $locked->id)
-                ->delete();
+            if (SupportTicketEscalation::query()->where('support_ticket_id', $locked->id)->exists()) {
+                throw ApiErrorException::translated(
+                    422,
+                    'support_ticket.has_escalations',
+                    'support_ticket.error.has_escalations',
+                );
+            }
 
             $locked->delete();
         });

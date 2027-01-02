@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifiables\SupportTicketSlaEscalatedEvent;
 use App\Services\NotificationService;
 use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -33,12 +34,6 @@ final class SupportTicketSlaEscalationService
     {
         $clock = ($now ?? now())->copy();
 
-        $query = SupportTicket::query()
-            ->whereIn('status', SupportTicket::OPEN_STATUSES)
-            ->with(['assignmentRule:id,escalation_target_id'])
-            ->orderBy('id');
-        CompanyQueryScope::apply($query, $companyId);
-
         $summary = [
             'processed' => 0,
             'warnings' => 0,
@@ -48,31 +43,51 @@ final class SupportTicketSlaEscalationService
             'dry_run' => $dryRun,
         ];
 
-        foreach ($query->get() as $ticket) {
-            $summary['processed']++;
+        $query = SupportTicket::query()
+            ->whereIn('status', SupportTicket::OPEN_STATUSES)
+            ->where(function (Builder $query): void {
+                $query->where(fn (Builder $response) => $response
+                    ->whereNull('first_responded_at')
+                    ->whereNotNull('first_response_due_at'))
+                    ->orWhere(fn (Builder $resolution) => $resolution
+                        ->whereNull('resolved_at')
+                        ->whereNotNull('resolution_due_at'));
+            })
+            ->with(['assignmentRule:id,escalation_target_id']);
+        CompanyQueryScope::apply($query, $companyId);
 
-            if ($dryRun) {
-                foreach ($this->pendingEvents($ticket, $clock) as $event) {
-                    if ($this->escalationExists($event['idempotency_key'])) {
-                        $summary['skipped']++;
+        $query->chunkById(100, function (Collection $tickets) use ($clock, $dryRun, &$summary): void {
+            foreach ($tickets as $ticket) {
+                $summary['processed']++;
+                $pendingEvents = $this->pendingEvents($ticket, $clock);
 
-                        continue;
-                    }
-
-                    $bucket = $event['level'] === SupportTicketEscalation::LEVEL_BREACH ? 'breaches' : 'warnings';
-                    $summary[$bucket]++;
-                    $summary['created']++;
+                if ($pendingEvents === []) {
+                    continue;
                 }
 
-                continue;
-            }
+                if ($dryRun) {
+                    foreach ($pendingEvents as $event) {
+                        if ($this->escalationExists($event['idempotency_key'])) {
+                            $summary['skipped']++;
 
-            $outcome = $this->processTicket($ticket, $clock);
-            $summary['warnings'] += $outcome['warnings'];
-            $summary['breaches'] += $outcome['breaches'];
-            $summary['created'] += $outcome['created'];
-            $summary['skipped'] += $outcome['skipped'];
-        }
+                            continue;
+                        }
+
+                        $bucket = $event['level'] === SupportTicketEscalation::LEVEL_BREACH ? 'breaches' : 'warnings';
+                        $summary[$bucket]++;
+                        $summary['created']++;
+                    }
+
+                    continue;
+                }
+
+                $outcome = $this->processTicket($ticket, $clock);
+                $summary['warnings'] += $outcome['warnings'];
+                $summary['breaches'] += $outcome['breaches'];
+                $summary['created'] += $outcome['created'];
+                $summary['skipped'] += $outcome['skipped'];
+            }
+        });
 
         return $summary;
     }
@@ -94,10 +109,27 @@ final class SupportTicketSlaEscalationService
                 return $result;
             }
 
-            $locked->loadMissing('assignmentRule:id,escalation_target_id');
+            if ($ticket->relationLoaded('assignmentRule')
+                && (int) $locked->assignment_rule_id === (int) $ticket->assignment_rule_id) {
+                $locked->setRelation('assignmentRule', $ticket->assignmentRule);
+            } else {
+                $locked->loadMissing('assignmentRule:id,escalation_target_id');
+            }
 
-            foreach ($this->pendingEvents($locked, $now) as $event) {
-                if ($this->escalationExists($event['idempotency_key'])) {
+            $pendingEvents = $this->pendingEvents($locked, $now);
+
+            if ($pendingEvents === []) {
+                return $result;
+            }
+
+            $existingKeys = SupportTicketEscalation::query()
+                ->where('support_ticket_id', $locked->id)
+                ->pluck('idempotency_key')
+                ->all();
+            $existing = array_fill_keys($existingKeys, true);
+
+            foreach ($pendingEvents as $event) {
+                if (isset($existing[$event['idempotency_key']])) {
                     $result['skipped']++;
 
                     continue;
@@ -106,6 +138,7 @@ final class SupportTicketSlaEscalationService
                 $isBreach = $event['level'] === SupportTicketEscalation::LEVEL_BREACH;
                 $previousPriority = (string) $locked->priority;
                 $newPriority = $previousPriority;
+                $targetUserId = $this->resolveNotificationTarget($locked);
 
                 if ($isBreach) {
                     $newPriority = $this->nextPriority($previousPriority);
@@ -114,8 +147,6 @@ final class SupportTicketSlaEscalationService
                     $locked->priority = $newPriority;
                     $locked->save();
                 }
-
-                $targetUserId = $this->resolveNotificationTarget($locked);
 
                 $escalation = SupportTicketEscalation::query()->firstOrCreate(
                     ['idempotency_key' => $event['idempotency_key']],
@@ -139,6 +170,7 @@ final class SupportTicketSlaEscalationService
                     continue;
                 }
 
+                $existing[$event['idempotency_key']] = true;
                 $result[$isBreach ? 'breaches' : 'warnings']++;
                 $result['created']++;
 
@@ -207,9 +239,13 @@ final class SupportTicketSlaEscalationService
     private function evaluateDeadline(
         SupportTicket $ticket,
         string $slaType,
-        Carbon $deadline,
+        ?Carbon $deadline,
         Carbon $now,
     ): ?array {
+        if ($deadline === null) {
+            return null;
+        }
+
         $createdAt = $ticket->created_at ?? $now;
         $totalSeconds = $deadline->getTimestamp() - $createdAt->getTimestamp();
 
@@ -262,12 +298,13 @@ final class SupportTicketSlaEscalationService
     private function resolveNotificationTarget(SupportTicket $locked): ?int
     {
         $companyId = (int) $locked->company_id;
+        $branchId = $locked->branch_id !== null ? (int) $locked->branch_id : null;
         $rule = $locked->assignmentRule;
 
         if ($rule === null) {
             $rule = $this->autoAssigner->resolveRule(
                 $companyId,
-                $locked->branch_id !== null ? (int) $locked->branch_id : null,
+                $branchId,
                 (string) $locked->category,
                 (string) $locked->priority,
             );
@@ -284,7 +321,7 @@ final class SupportTicketSlaEscalationService
         }
 
         foreach ($candidates as $candidate) {
-            if ($this->eligibility->isEligible($candidate, $companyId)) {
+            if ($this->eligibility->isEligible($candidate, $companyId, $branchId)) {
                 return $candidate;
             }
         }

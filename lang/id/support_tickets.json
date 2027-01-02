@@ -1,6 +1,7 @@
 {
     "menu.support_tickets": "Tiket Dukungan",
     "support_ticket.error.closed": "Tiket dukungan yang sudah ditutup tidak dapat diubah atau dibalas.",
+    "support_ticket.error.has_escalations": "Tiket dukungan yang memiliki riwayat eskalasi SLA tidak dapat dihapus.",
     "support_ticket.error.invalid_transition": "Status tiket dukungan tidak dapat dipindahkan dari \":from\" ke \":to\".",
     "support_ticket.error.only_open_deletable": "Hanya tiket dukungan berstatus terbuka yang dapat dihapus.",
     "support_ticket.error.routing_rule_in_use": "Aturan routing masih dipakai oleh tiket dukungan dan tidak dapat dihapus.",

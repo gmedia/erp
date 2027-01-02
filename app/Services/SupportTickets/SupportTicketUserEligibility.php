@@ -12,12 +12,26 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class SupportTicketUserEligibility
 {
+    /** @var array<string, bool> */
+    private array $cache = [];
+
     public function userExists(int $userId): bool
     {
         return User::query()->whereKey($userId)->exists();
     }
 
     public function isEligible(int $userId, int $companyId, ?int $branchId = null): bool
+    {
+        $key = sprintf('%d:%d:%s', $userId, $companyId, $branchId ?? 'null');
+
+        if (! array_key_exists($key, $this->cache)) {
+            $this->cache[$key] = $this->resolveEligibility($userId, $companyId, $branchId);
+        }
+
+        return $this->cache[$key];
+    }
+
+    private function resolveEligibility(int $userId, int $companyId, ?int $branchId): bool
     {
         $employee = Employee::query()
             ->where('user_id', $userId)
