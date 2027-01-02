@@ -14,8 +14,10 @@ import {
     type PromotionFormPayload,
     type PromotionListResponse,
     type RedemptionListResponse,
+    type RedemptionPayload,
     type SalesPromotion,
     type SalesPromotionCoupon,
+    type SalesPromotionRedemption,
 } from './types';
 
 export interface PromotionListParams {
@@ -219,6 +221,35 @@ export function useSalesPromotionMutations() {
             handleApiError(error, t('sales_promotions.evaluator.error')),
     });
 
+    const redeem = useMutation({
+        mutationFn: async ({
+            ulid,
+            payload,
+        }: {
+            ulid: string;
+            payload: RedemptionPayload;
+        }) => {
+            const response = await axios.post<{
+                data: SalesPromotionRedemption;
+            }>(`${SALES_PROMOTIONS_ENDPOINT}/${ulid}/redeem`, payload);
+
+            return response.data.data;
+        },
+        onSuccess: async (_data, variables) => {
+            await Promise.all([
+                invalidateList(),
+                invalidateDetail(variables.ulid),
+                queryClient.invalidateQueries({
+                    queryKey: [
+                        ...SALES_PROMOTIONS_QUERY_KEY,
+                        'redemptions',
+                        variables.ulid,
+                    ],
+                }),
+            ]);
+        },
+    });
+
     return {
         create,
         update,
@@ -226,5 +257,6 @@ export function useSalesPromotionMutations() {
         createCoupon,
         updateCoupon,
         evaluate,
+        redeem,
     };
 }

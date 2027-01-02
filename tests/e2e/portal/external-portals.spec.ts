@@ -1,6 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { resolveArtisanRunner } from '../php-runner';
+import { expect, test } from '@playwright/test';
+import { openPortalLogin, portalFixtures, submitPortalLogin } from './helpers';
 
 /**
  * T5B-PR12 (#1304): portal eksternal pelanggan dan vendor.
@@ -10,74 +9,14 @@ import { resolveArtisanRunner } from '../php-runner';
  * menuliskan kredensial atau kode perusahaan di dalam test.
  */
 
-interface PortalFixtures {
-    companyCode: string;
-    password: string;
-    customer: { email: string; name: string };
-    vendor: { email: string; name: string };
-    inactiveCustomer: { email: string };
-}
-
-function runTinker(php: string): string {
-    const runner = resolveArtisanRunner();
-
-    return execFileSync(
-        runner.command,
-        [...runner.baseArgs, 'tinker', `--execute=${php}`],
-        { encoding: 'utf8' },
-    );
-}
-
-function portalFixtures(): PortalFixtures {
-    const output = runTinker(
-        [
-            '$company = \\App\\Models\\Company::query()->orderByDesc("is_default")->orderBy("id")->first();',
-            '$customer = \\App\\Models\\PortalAccount::query()->where("company_id", $company->id)->where("portal_type", "customer")->where("is_active", true)->first();',
-            '$vendor = \\App\\Models\\PortalAccount::query()->where("company_id", $company->id)->where("portal_type", "supplier")->where("is_active", true)->first();',
-            '$inactive = \\App\\Models\\PortalAccount::query()->where("company_id", $company->id)->where("portal_type", "customer")->where("is_active", false)->first();',
-            'echo json_encode(["companyCode" => $company->code, "password" => \\Database\\Seeders\\DemoExternalPortalAndBankH2hSeeder::PORTAL_PASSWORD, "customer" => ["email" => $customer->email, "name" => $customer->name], "vendor" => ["email" => $vendor->email, "name" => $vendor->name], "inactiveCustomer" => ["email" => $inactive->email]]);',
-        ].join(' '),
-    );
-
-    const line = output
-        .trim()
-        .split(/\r?\n/)
-        .filter((value) => value.trim() !== '')
-        .pop();
-
-    if (!line) {
-        throw new Error('Tinker tidak mengembalikan data akun portal.');
-    }
-
-    return JSON.parse(line) as PortalFixtures;
-}
-
-async function openLogin(page: Page): Promise<void> {
-    await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
-    await page.goto('/portal/login');
-    await page.waitForLoadState('networkidle');
-}
-
-async function submitLogin(
-    page: Page,
-    fixtures: PortalFixtures,
-    email: string,
-    password: string,
-): Promise<void> {
-    await page.fill('#portal-company-code', fixtures.companyCode);
-    await page.fill('#portal-email', email);
-    await page.fill('#portal-password', password);
-    await page.getByTestId('portal-login-submit').click();
-}
-
 test.describe('Portal eksternal', () => {
     test('pelanggan dapat masuk dan melihat ruang kerja pelanggan', async ({
         page,
     }) => {
         const fixtures = portalFixtures();
 
-        await openLogin(page);
-        await submitLogin(
+        await openPortalLogin(page);
+        await submitPortalLogin(
             page,
             fixtures,
             fixtures.customer.email,
@@ -99,8 +38,8 @@ test.describe('Portal eksternal', () => {
     }) => {
         const fixtures = portalFixtures();
 
-        await openLogin(page);
-        await submitLogin(
+        await openPortalLogin(page);
+        await submitPortalLogin(
             page,
             fixtures,
             fixtures.vendor.email,
@@ -124,8 +63,8 @@ test.describe('Portal eksternal', () => {
     }) => {
         const fixtures = portalFixtures();
 
-        await openLogin(page);
-        await submitLogin(
+        await openPortalLogin(page);
+        await submitPortalLogin(
             page,
             fixtures,
             fixtures.inactiveCustomer.email,
@@ -142,8 +81,8 @@ test.describe('Portal eksternal', () => {
     test('kredensial salah tidak membuka ruang kerja', async ({ page }) => {
         const fixtures = portalFixtures();
 
-        await openLogin(page);
-        await submitLogin(
+        await openPortalLogin(page);
+        await submitPortalLogin(
             page,
             fixtures,
             fixtures.customer.email,

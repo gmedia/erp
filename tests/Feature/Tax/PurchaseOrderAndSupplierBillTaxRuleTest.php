@@ -288,6 +288,71 @@ test('billable PO item options expose tax rule metadata and bill inherits snapsh
         ->assertJsonPath('data.items.0.tax_amount', null);
 });
 
+test('supplier bill keeps PO snapshot when UI sends explicit matching tax_rule_id after rule mutation', function (): void {
+    $rule = potaxRule(['code' => 'PPN-IN-12-UI', 'name' => 'PPN Masukan UI']);
+
+    $poResponse = postJson('/api/purchase-orders', potaxPoPayload([
+        'quantity' => 10,
+        'unit_price' => 100000,
+        'tax_rule_id' => $rule->id,
+    ]))->assertCreated();
+
+    $poId = $poResponse->json('data.id');
+    $poItemId = $poResponse->json('data.items.0.id');
+    $po = PurchaseOrder::query()->findOrFail($poId);
+    $po->update(['status' => 'confirmed']);
+
+    $rule->update(['dpp_multiplier' => '1.00000000']);
+
+    postJson('/api/supplier-bills', potaxBillPayload([
+        potaxBillItem([
+            'purchase_order_item_id' => $poItemId,
+            'quantity' => 3,
+            'unit_price' => 100000,
+            'tax_percent' => 12,
+            'tax_rule_id' => $rule->id,
+        ]),
+    ], ['purchase_order_id' => $poId]))->assertCreated()
+        ->assertJsonPath('data.subtotal', '300000.00')
+        ->assertJsonPath('data.tax_amount', '33000.00')
+        ->assertJsonPath('data.grand_total', '333000.00')
+        ->assertJsonPath('data.items.0.tax_rule_id', $rule->id)
+        ->assertJsonPath('data.items.0.dpp_multiplier_snapshot', '0.91666667')
+        ->assertJsonPath('data.items.0.dpp_amount', '275000.00')
+        ->assertJsonPath('data.items.0.tax_amount', '33000.00')
+        ->assertJsonPath('data.items.0.line_total', '333000.00');
+});
+
+test('purchase order and supplier bill list rows expose tax rule snapshot metadata', function (): void {
+    $rule = potaxRule(['code' => 'PPN-IN-12-IDX', 'name' => 'PPN Masukan Index']);
+
+    $po = postJson('/api/purchase-orders', potaxPoPayload([
+        'quantity' => 1,
+        'unit_price' => 1000000,
+        'tax_rule_id' => $rule->id,
+    ]))->assertCreated();
+
+    getJson('/api/purchase-orders?search=' . urlencode((string) $po->json('data.po_number')))
+        ->assertOk()
+        ->assertJsonPath('data.0.items.0.tax_rule.code', 'PPN-IN-12-IDX')
+        ->assertJsonPath('data.0.items.0.dpp_multiplier_snapshot', '0.91666667')
+        ->assertJsonPath('data.0.items.0.dpp_amount', '916666.67');
+
+    $bill = postJson('/api/supplier-bills', potaxBillPayload([
+        potaxBillItem([
+            'quantity' => 1,
+            'unit_price' => 1000000,
+            'tax_rule_id' => $rule->id,
+        ]),
+    ]))->assertCreated();
+
+    getJson('/api/supplier-bills?search=' . urlencode((string) $bill->json('data.bill_number')))
+        ->assertOk()
+        ->assertJsonPath('data.0.items.0.tax_rule.code', 'PPN-IN-12-IDX')
+        ->assertJsonPath('data.0.items.0.dpp_multiplier_snapshot', '0.91666667')
+        ->assertJsonPath('data.0.items.0.dpp_amount', '916666.67');
+});
+
 test('supplier bill GL posting splits creditable PMK 131/2024 input VAT to VAT input account', function (): void {
     $rule = potaxRule();
 

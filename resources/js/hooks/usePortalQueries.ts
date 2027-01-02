@@ -13,6 +13,10 @@ import type {
     PortalReceipt,
     PortalReceiptDetail,
     PortalSummary,
+    PortalSupportTicket,
+    PortalSupportTicketComment,
+    PortalSupportTicketCreatePayload,
+    PortalSupportTicketDetail,
 } from '@/types/portal';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -143,6 +147,98 @@ export function usePortalReceipts(params: PortalListParams, enabled = true) {
                 '/api/portal/v1/customer/receipts',
                 params,
             ),
+    });
+}
+
+export function usePortalSupportTickets(
+    params: PortalListParams,
+    enabled = true,
+) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
+    return useQuery({
+        queryKey: [...PORTAL_KEY, accountKey, 'support-tickets', params],
+        enabled: enabled && isCustomer,
+        retry: false,
+        queryFn: () =>
+            fetchList<PortalSupportTicket>(
+                '/api/portal/v1/customer/support-tickets',
+                params,
+            ),
+    });
+}
+
+export function usePortalSupportTicketDetail(ulid: string | null) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
+    return useQuery({
+        queryKey: [...PORTAL_KEY, accountKey, 'support-ticket', ulid],
+        enabled: isCustomer && ulid !== null,
+        retry: false,
+        queryFn: async () => {
+            const response = await portalAxios.get<{
+                data: PortalSupportTicketDetail;
+            }>(`/api/portal/v1/customer/support-tickets/${ulid}`);
+
+            return response.data.data;
+        },
+    });
+}
+
+export function usePortalCreateSupportTicket() {
+    const queryClient = useQueryClient();
+    const { accountKey } = usePortalAccountScope();
+
+    return useMutation({
+        mutationFn: async (payload: PortalSupportTicketCreatePayload) => {
+            const response = await portalAxios.post<{
+                data: PortalSupportTicket;
+            }>('/api/portal/v1/customer/support-tickets', payload);
+
+            return response.data.data;
+        },
+        onSuccess: () => {
+            void queryClient.invalidateQueries({
+                queryKey: [...PORTAL_KEY, accountKey, 'support-tickets'],
+            });
+        },
+    });
+}
+
+export function usePortalAddSupportTicketComment() {
+    const queryClient = useQueryClient();
+    const { accountKey } = usePortalAccountScope();
+
+    return useMutation({
+        mutationFn: async ({
+            ticketUlid,
+            body,
+        }: {
+            ticketUlid: string;
+            body: string;
+        }) => {
+            const response = await portalAxios.post<{
+                data: PortalSupportTicketComment;
+            }>(
+                `/api/portal/v1/customer/support-tickets/${ticketUlid}/comments`,
+                { body },
+            );
+
+            return response.data.data;
+        },
+        onSuccess: (_comment, variables) => {
+            void queryClient.invalidateQueries({
+                queryKey: [
+                    ...PORTAL_KEY,
+                    accountKey,
+                    'support-ticket',
+                    variables.ticketUlid,
+                ],
+            });
+            void queryClient.invalidateQueries({
+                queryKey: [...PORTAL_KEY, accountKey, 'support-tickets'],
+            });
+        },
     });
 }
 

@@ -165,6 +165,15 @@ export interface EvaluationPayload {
     customer_id?: number | null;
 }
 
+export interface RedemptionPayload {
+    coupon_code?: string | null;
+    customer_id?: number | null;
+    subtotal?: string;
+    reference_type?: string | null;
+    reference_code?: string | null;
+    reference_id?: number | null;
+}
+
 export function promotionStatus(
     promotion: Pick<SalesPromotion, 'is_active' | 'starts_at' | 'ends_at'>,
 ): PromotionStatus {

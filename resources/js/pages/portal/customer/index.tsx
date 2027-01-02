@@ -9,6 +9,8 @@ import { PortalReceiptDetailDialog } from '@/components/portal/PortalReceiptDeta
 import { PortalRecordTable } from '@/components/portal/PortalRecordTable';
 import { PortalStatusBadge } from '@/components/portal/PortalStatusBadge';
 import { PortalSummaryCards } from '@/components/portal/PortalSummaryCards';
+import { PortalSupportTicketCreateDialog } from '@/components/portal/PortalSupportTicketCreateDialog';
+import { PortalSupportTicketDetailDialog } from '@/components/portal/PortalSupportTicketDetailDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,6 +22,7 @@ import {
     usePortalOrders,
     usePortalReceipts,
     usePortalSummary,
+    usePortalSupportTickets,
     usePublicBranding,
 } from '@/hooks/usePortalQueries';
 import { resolveApiAssetUrl } from '@/lib/api-assets';
@@ -28,14 +31,16 @@ import type {
     PortalInvoiceDetail,
     PortalOrder,
     PortalReceipt,
+    PortalSupportTicket,
 } from '@/types/portal';
+import { formatDateTime } from '@/utils/formatters';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, LogOut, RefreshCw } from 'lucide-react';
+import { Building2, LogOut, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useNavigate } from 'react-router-dom';
 
-type PortalTab = 'invoices' | 'orders' | 'receipts';
+type PortalTab = 'invoices' | 'orders' | 'receipts' | 'tickets';
 
 function PortalCustomerWorkspace() {
     const { t } = useTranslation();
@@ -48,6 +53,8 @@ function PortalCustomerWorkspace() {
     const [invoiceUlid, setInvoiceUlid] = useState<string | null>(null);
     const [orderUlid, setOrderUlid] = useState<string | null>(null);
     const [receiptUlid, setReceiptUlid] = useState<string | null>(null);
+    const [ticketUlid, setTicketUlid] = useState<string | null>(null);
+    const [createTicketOpen, setCreateTicketOpen] = useState(false);
     const [payInvoice, setPayInvoice] = useState<PortalInvoiceDetail | null>(
         null,
     );
@@ -57,6 +64,7 @@ function PortalCustomerWorkspace() {
     const invoices = usePortalInvoices({ search }, tab === 'invoices');
     const orders = usePortalOrders({ search }, tab === 'orders');
     const receipts = usePortalReceipts({ search }, tab === 'receipts');
+    const tickets = usePortalSupportTickets({ search }, tab === 'tickets');
     const companyName =
         account?.company?.name ??
         branding.data?.companyName ??
@@ -190,6 +198,9 @@ function PortalCustomerWorkspace() {
                             </TabsTrigger>
                             <TabsTrigger value="receipts">
                                 {t('portal_ui.dashboard.tab_receipts')}
+                            </TabsTrigger>
+                            <TabsTrigger value="tickets">
+                                {t('portal_ui.dashboard.tab_tickets')}
                             </TabsTrigger>
                         </TabsList>
                         <Input
@@ -355,6 +366,70 @@ function PortalCustomerWorkspace() {
                             ]}
                         />
                     </TabsContent>
+
+                    <TabsContent value="tickets" className="space-y-3">
+                        <div className="flex justify-end">
+                            <Button
+                                type="button"
+                                size="sm"
+                                data-testid="portal-ticket-create-open"
+                                onClick={() => setCreateTicketOpen(true)}
+                            >
+                                <Plus className="mr-1.5 size-4" />
+                                {t('portal_ui.tickets.new_ticket')}
+                            </Button>
+                        </div>
+                        <PortalRecordTable<PortalSupportTicket>
+                            rows={tickets.data ?? []}
+                            isLoading={tickets.isLoading}
+                            onView={(ticket) => setTicketUlid(ticket.ulid)}
+                            getRowKey={(ticket) => ticket.ulid}
+                            testId="portal-tickets"
+                            emptyLabel={t('portal_ui.tickets.empty')}
+                            columns={[
+                                {
+                                    key: 'ticket',
+                                    header: t('portal_ui.tickets.number'),
+                                    cell: (ticket) => (
+                                        <div>
+                                            <p className="font-medium">
+                                                {ticket.ticket_number}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {ticket.subject}
+                                            </p>
+                                        </div>
+                                    ),
+                                },
+                                {
+                                    key: 'category',
+                                    header: t('portal_ui.tickets.category'),
+                                    cell: (ticket) =>
+                                        t(
+                                            `portal_ui.tickets.category_${ticket.category}`,
+                                        ),
+                                },
+                                {
+                                    key: 'status',
+                                    header: t('portal_ui.tickets.status'),
+                                    cell: (ticket) => (
+                                        <PortalStatusBadge
+                                            status={ticket.status}
+                                        />
+                                    ),
+                                },
+                                {
+                                    key: 'updated_at',
+                                    header: t('portal_ui.tickets.updated_at'),
+                                    className: 'text-right whitespace-nowrap',
+                                    cell: (ticket) =>
+                                        formatDateTime(ticket.updated_at, {
+                                            fallback: '-',
+                                        }),
+                                },
+                            ]}
+                        />
+                    </TabsContent>
                 </Tabs>
             </main>
 
@@ -378,6 +453,14 @@ function PortalCustomerWorkspace() {
                 open={payInvoice !== null}
                 invoice={payInvoice}
                 onClose={() => setPayInvoice(null)}
+            />
+            <PortalSupportTicketCreateDialog
+                open={createTicketOpen}
+                onClose={() => setCreateTicketOpen(false)}
+            />
+            <PortalSupportTicketDetailDialog
+                ticketUlid={ticketUlid}
+                onClose={() => setTicketUlid(null)}
             />
         </div>
     );
