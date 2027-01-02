@@ -362,6 +362,7 @@ Refs = production files importing the symbol, tests excluded (measured with rg; 
 - **Sanctum Bearer Token** — stateless auth, not session/cookies.
 - **`routes/web.php`** — catch-all SPA only. NEVER add routes here.
 - **Sail required** — all runtime commands via `./vendor/bin/sail <cmd>`.
+- **`docker exec` wajib `-u sail`** - setiap `docker exec` (mis. `sg docker -c "docker exec -u sail -w /var/www/html <container> ..."`) harus memakai `-u sail` agar `storage/` dan `.phpunit.cache/` tetap milik pengguna `sail`, bukan `root:root`.
 - **Terjemahan per modul (Issue #1364)** — key baru milik modul ditaruh di `lang/{en,id}/<module>.json` (flat dotted, mis. `pos.terminal_name`), **bukan** di root `lang/{en,id}.json`. Root hanya untuk key generik, sentence key, dan grup bersarang. Setiap key wajib ada di en dan id; satu key tidak boleh ada di dua berkas. APK yang terpasang mengambil terjemahan dari server, jadi jangan menghapus kunci yang sudah pernah dirilis (dijaga `ModularTranslationFilesTest`). Akses lewat `__()`; tes yang butuh seluruh peta pakai `translationsAll($locale)` (`tests/Support/Translations.php`), bukan `json_decode` root.
 - **Import hygiene** — always `use` at top, never FQCN with `\` in body.
 - **Duster fix** — run it on the PHP files you changed, never on the whole repo (see **Verifikasi & Lingkup Sebelum Push**).
