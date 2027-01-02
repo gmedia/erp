@@ -39,6 +39,7 @@ final class TransactionMappedIndexConfigurations
                 'items.product',
                 'items.account',
                 'items.unit',
+                'items.taxRule',
             ],
             'search_fields' => [
                 'invoice_number',
@@ -273,6 +274,7 @@ final class TransactionMappedIndexConfigurations
                 'approver',
                 'items.product',
                 'items.unit',
+                'items.taxRule',
             ],
             'search_fields' => [
                 'po_number',
@@ -370,6 +372,7 @@ final class TransactionMappedIndexConfigurations
                 'confirmer',
                 'items.product',
                 'items.account',
+                'items.taxRule',
             ],
             'search_fields' => [
                 'bill_number',

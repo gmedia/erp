@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import {
     login,
     openModule,
     searchAndWaitForApi,
     selectAsyncOption,
 } from '../helpers';
+import { resolveArtisanRunner } from '../php-runner';
 
 const ROUTE = '/intercompany-auto-docs';
 const API = '/api/intercompany-auto-doc-rules';
@@ -31,7 +33,9 @@ interface World {
     branchName: string;
     supplierId: number;
     supplierName: string;
+    customerId: number;
     customerName: string;
+    defaultBranchId: number;
     companyCode: string;
     notes: string;
     ruleUlid?: string;
@@ -196,6 +200,20 @@ async function createWorld(page: Page, token: string): Promise<World> {
         'a customer must exist for the seller company',
     ).toBeTruthy();
 
+    const defaultBranches = await apiRequest<ApiList<{ id: number }>>(
+        page,
+        token,
+        'GET',
+        '/api/branches?per_page=1',
+        { companyId: defaultCompany!.id },
+    );
+    expect(defaultBranches.status).toBe(200);
+    const defaultBranchId = defaultBranches.json.data[0]?.id;
+    expect(
+        defaultBranchId,
+        'a branch must exist for the seller company',
+    ).toBeTruthy();
+
     return {
         token,
         defaultCompany: defaultCompany!,
@@ -204,10 +222,48 @@ async function createWorld(page: Page, token: string): Promise<World> {
         branchName,
         supplierId,
         supplierName,
+        customerId: customer!.id,
         customerName: customer!.name,
+        defaultBranchId: defaultBranchId!,
         companyCode,
         notes: `Aturan otomatis ${suffix}`,
     };
+}
+
+function createGlobalProduct(): { id: number; name: string } {
+    const suffix = uniqueSuffix();
+    const code = `E2E-GLOBAL-${suffix}`;
+    const name = `Produk Global ${suffix}`;
+    const runner = resolveArtisanRunner();
+    const php = [
+        '$unit = \\App\\Models\\Unit::query()->orderBy("id")->first();',
+        `$product = \\App\\Models\\Product::factory()->create(["code" => "${code}", "name" => "${name}", "type" => "finished_good", "unit_id" => $unit->id, "branch_id" => null, "status" => "active", "cost" => 1000, "selling_price" => 2000]);`,
+        '$product->forceFill(["company_id" => null, "branch_id" => null])->save();',
+        'echo json_encode(["id" => $product->id, "name" => $product->name]);',
+    ].join(' ');
+    const output = execFileSync(
+        runner.command,
+        [...runner.baseArgs, 'tinker', `--execute=${php}`],
+        { encoding: 'utf8' },
+    );
+    const line = output
+        .trim()
+        .split(/\r?\n/)
+        .filter((value) => value.trim() !== '')
+        .pop();
+    expect(line, 'tinker must return the global product').toBeTruthy();
+
+    return JSON.parse(line as string) as { id: number; name: string };
+}
+
+function confirmPurchaseOrderFixture(poUlid: string): void {
+    const runner = resolveArtisanRunner();
+    const php = `\\App\\Models\\PurchaseOrder::where('ulid', '${poUlid}')->update(['status' => 'confirmed', 'approved_at' => now()]);`;
+    execFileSync(
+        runner.command,
+        [...runner.baseArgs, 'tinker', `--execute=${php}`],
+        { encoding: 'utf8' },
+    );
 }
 
 async function cleanupWorld(
@@ -461,5 +517,417 @@ test.describe('Intercompany auto-docs', () => {
         } finally {
             await cleanupWorld(page, world);
         }
+    });
+
+    test('mirrors a confirmed PO to a draft SO and a sent invoice to a draft supplier bill through the UI', async ({
+        page,
+    }) => {
+        test.setTimeout(180000);
+
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const token = await page.evaluate(() =>
+            localStorage.getItem('api_token'),
+        );
+        expect(token, 'api_token must exist after login').toBeTruthy();
+        const world = await createWorld(page, token as string);
+
+        const suffix = uniqueSuffix();
+        const today = new Date().toISOString().slice(0, 10);
+        const dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+            .toISOString()
+            .slice(0, 10);
+
+        const createdWarehouse = await apiRequest<{ data: { id: number } }>(
+            page,
+            token as string,
+            'POST',
+            '/api/warehouses',
+            {
+                companyId: world.secondCompany.id,
+                data: {
+                    branch_id: world.branchId,
+                    code: `WH-${suffix}`,
+                    name: `Gudang Mitra ${suffix}`,
+                },
+            },
+        );
+        expect(
+            createdWarehouse.status,
+            JSON.stringify(createdWarehouse.json),
+        ).toBe(201);
+        const buyerWarehouseId = createdWarehouse.json.data.id;
+
+        const globalProduct = createGlobalProduct();
+        const units = await apiRequest<ApiList<{ id: number; name: string }>>(
+            page,
+            token as string,
+            'GET',
+            '/api/units?search=Buah&per_page=1',
+        );
+        expect(units.status).toBe(200);
+        const unitId = units.json.data[0]?.id;
+        expect(unitId, 'a unit must exist').toBeTruthy();
+
+        const accounts = await apiRequest<
+            ApiList<{ id: number; code: string }>
+        >(page, token as string, 'GET', '/api/accounts?per_page=100');
+        expect(accounts.status).toBe(200);
+        const account = accounts.json.data.find((row) => row.code === '11110');
+        expect(account, 'postable account 11110 must exist').toBeTruthy();
+
+        const fiscalYears = await apiRequest<
+            ApiList<{
+                id: number;
+                status: string;
+                start_date: string;
+                end_date: string;
+            }>
+        >(page, token as string, 'GET', '/api/fiscal-years?per_page=50');
+        expect(fiscalYears.status).toBe(200);
+        const fiscalYear = fiscalYears.json.data.find(
+            (row) =>
+                row.status === 'open' &&
+                row.start_date.slice(0, 10) <= today &&
+                row.end_date.slice(0, 10) >= today,
+        );
+        expect(
+            fiscalYear,
+            'open fiscal year for today must exist',
+        ).toBeTruthy();
+
+        const poResponse = await apiRequest<{
+            data: {
+                id: number;
+                ulid: string;
+                po_number: string;
+                subtotal: string;
+                discount_amount: string;
+                tax_amount: string;
+                grand_total: string;
+            };
+        }>(page, token as string, 'POST', '/api/purchase-orders', {
+            companyId: world.secondCompany.id,
+            data: {
+                supplier_id: world.supplierId,
+                warehouse_id: buyerWarehouseId,
+                order_date: today,
+                currency: 'IDR',
+                status: 'draft',
+                notes: `PO mirror ${suffix}`,
+                items: [
+                    {
+                        product_id: globalProduct.id,
+                        unit_id: unitId,
+                        quantity: 2,
+                        unit_price: 1000,
+                        discount_percent: 0,
+                        tax_percent: 10,
+                    },
+                ],
+            },
+        });
+        expect(poResponse.status, JSON.stringify(poResponse.json)).toBe(201);
+        const po = poResponse.json.data;
+        expect(po.subtotal).toBe('2000.00');
+        expect(po.tax_amount).toBe('200.00');
+        expect(po.grand_total).toBe('2200.00');
+        confirmPurchaseOrderFixture(po.ulid);
+
+        const invoiceResponse = await apiRequest<{
+            data: {
+                id: number;
+                ulid: string;
+                invoice_number: string;
+                subtotal: string;
+                tax_amount: string;
+                grand_total: string;
+            };
+        }>(page, token as string, 'POST', '/api/customer-invoices', {
+            data: {
+                customer_id: world.customerId,
+                branch_id: world.defaultBranchId,
+                fiscal_year_id: fiscalYear!.id,
+                invoice_date: today,
+                due_date: dueDate,
+                currency: 'IDR',
+                status: 'sent',
+                notes: `Invoice mirror ${suffix}`,
+                items: [
+                    {
+                        product_id: globalProduct.id,
+                        account_id: account!.id,
+                        description: 'Jasa antar perusahaan',
+                        quantity: 3,
+                        unit_price: 1000,
+                        discount_percent: 0,
+                        tax_percent: 11,
+                    },
+                ],
+            },
+        });
+        expect(
+            invoiceResponse.status,
+            JSON.stringify(invoiceResponse.json),
+        ).toBe(201);
+        const invoice = invoiceResponse.json.data;
+        expect(invoice.subtotal).toBe('3000.00');
+        expect(invoice.tax_amount).toBe('330.00');
+        expect(invoice.grand_total).toBe('3330.00');
+
+        const ruleResponse = await apiRequest<{ data: { ulid: string } }>(
+            page,
+            token as string,
+            'POST',
+            API,
+            {
+                data: {
+                    buyer_company_id: world.secondCompany.id,
+                    seller_company_id: world.defaultCompany.id,
+                    buyer_branch_id: world.branchId,
+                    seller_branch_id: world.defaultBranchId,
+                    buyer_supplier_id: world.supplierId,
+                    seller_customer_id: world.customerId,
+                    buyer_warehouse_id: buyerWarehouseId,
+                    seller_warehouse_id: null,
+                    is_enabled: true,
+                    auto_generate_so_from_po: true,
+                    auto_generate_bill_from_invoice: true,
+                    notes: world.notes,
+                },
+            },
+        );
+        expect(ruleResponse.status, JSON.stringify(ruleResponse.json)).toBe(
+            201,
+        );
+        const ruleUlid = ruleResponse.json.data.ulid;
+
+        await openModule(page, ROUTE, API);
+        await searchAndWaitForApi(
+            page,
+            page.getByTestId('search-input'),
+            world.notes,
+            API,
+        );
+        const ruleRow = page
+            .locator('tbody tr')
+            .filter({ hasText: world.notes })
+            .first();
+        await expect(ruleRow).toBeVisible();
+
+        await ruleRow.getByRole('button', { name: 'Actions' }).click();
+        await page
+            .getByRole('menuitem', { name: 'Mirror PO to SO', exact: true })
+            .click();
+        const poDialog = page.getByRole('dialog', {
+            name: 'Mirror Purchase Order to Draft Sales Order',
+        });
+        await expect(poDialog).toBeVisible();
+        await poDialog.locator('#mirror-document-ulid').fill(po.ulid);
+        const poMirrorResponse = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `${API}/${ruleUlid}/mirror-purchase-order`,
+        );
+        await poDialog
+            .getByRole('button', {
+                name: 'Create Draft Sales Order',
+                exact: true,
+            })
+            .click();
+        const poMirrored = await poMirrorResponse;
+        expect(poMirrored.status()).toBe(201);
+        const poLink = (
+            (await poMirrored.json()) as {
+                data: {
+                    link_ulid: string;
+                    target_ulid: string;
+                    target_number: string;
+                    target_status: string;
+                    source_ulid: string;
+                };
+            }
+        ).data;
+        expect(poLink.source_ulid).toBe(po.ulid);
+        expect(poLink.target_status).toBe('draft');
+        expect(poLink.target_number).toMatch(/^SO-/);
+        await expect(poDialog).toBeHidden();
+
+        await ruleRow.getByRole('button', { name: 'Actions' }).click();
+        await page
+            .getByRole('menuitem', {
+                name: 'Mirror Invoice to Bill',
+                exact: true,
+            })
+            .click();
+        const invoiceDialog = page.getByRole('dialog', {
+            name: 'Mirror Customer Invoice to Draft Supplier Bill',
+        });
+        await expect(invoiceDialog).toBeVisible();
+        await invoiceDialog.locator('#mirror-document-ulid').fill(invoice.ulid);
+        const invoiceMirrorResponse = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `${API}/${ruleUlid}/mirror-customer-invoice`,
+        );
+        await invoiceDialog
+            .getByRole('button', {
+                name: 'Create Draft Supplier Bill',
+                exact: true,
+            })
+            .click();
+        const invoiceMirrored = await invoiceMirrorResponse;
+        expect(invoiceMirrored.status()).toBe(201);
+        const billLink = (
+            (await invoiceMirrored.json()) as {
+                data: {
+                    link_ulid: string;
+                    target_ulid: string;
+                    target_number: string;
+                    target_status: string;
+                    source_ulid: string;
+                };
+            }
+        ).data;
+        expect(billLink.source_ulid).toBe(invoice.ulid);
+        expect(billLink.target_status).toBe('draft');
+        expect(billLink.target_number).toMatch(/^BILL-/);
+        await expect(invoiceDialog).toBeHidden();
+
+        await ruleRow.getByRole('button', { name: 'Actions' }).click();
+        await page
+            .getByRole('menuitem', { name: 'Mirror PO to SO', exact: true })
+            .click();
+        const duplicateDialog = page.getByRole('dialog', {
+            name: 'Mirror Purchase Order to Draft Sales Order',
+        });
+        await expect(duplicateDialog).toBeVisible();
+        await duplicateDialog.locator('#mirror-document-ulid').fill(po.ulid);
+        const duplicateResponse = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `${API}/${ruleUlid}/mirror-purchase-order`,
+        );
+        await duplicateDialog
+            .getByRole('button', {
+                name: 'Create Draft Sales Order',
+                exact: true,
+            })
+            .click();
+        expect((await duplicateResponse).status()).toBe(409);
+        await expect(duplicateDialog.getByRole('alert')).toContainText(
+            'This source document has already been mirrored.',
+        );
+        await duplicateDialog
+            .getByRole('button', { name: 'Cancel', exact: true })
+            .click();
+        await expect(duplicateDialog).toBeHidden();
+
+        const linksLoaded = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'GET' &&
+                new URL(response.url()).pathname === LINKS_API,
+        );
+        await page.getByRole('tab', { name: 'Mirror History' }).click();
+        expect((await linksLoaded).status()).toBe(200);
+
+        const poHistoryRow = page
+            .locator('tbody tr')
+            .filter({ hasText: po.po_number })
+            .first();
+        await expect(poHistoryRow).toBeVisible();
+        await expect(poHistoryRow).toContainText(poLink.target_number);
+        const soAnchor = poHistoryRow.getByRole('link', {
+            name: poLink.target_number,
+        });
+        await expect(soAnchor).toBeVisible();
+        const soHref = await soAnchor.getAttribute('href');
+        expect(soHref).toContain('/sales-orders?');
+        expect(soHref).toContain(
+            `document_ulid=${encodeURIComponent(poLink.target_ulid)}`,
+        );
+
+        const billHistoryRow = page
+            .locator('tbody tr')
+            .filter({ hasText: invoice.invoice_number })
+            .first();
+        await expect(billHistoryRow).toBeVisible();
+        await expect(billHistoryRow).toContainText(billLink.target_number);
+        const billAnchor = billHistoryRow.getByRole('link', {
+            name: billLink.target_number,
+        });
+        await expect(billAnchor).toBeVisible();
+        const billHref = await billAnchor.getAttribute('href');
+        expect(billHref).toContain('/supplier-bills?');
+        expect(billHref).toContain(
+            `document_ulid=${encodeURIComponent(billLink.target_ulid)}`,
+        );
+
+        const soDetail = await apiRequest<{
+            data: {
+                status: string;
+                company: { id: number } | null;
+                customer: { id: number } | null;
+                subtotal: string;
+                discount_amount: string;
+                tax_amount: string;
+                grand_total: string;
+                items: Array<{ quantity: string; unit_price: string }>;
+            };
+        }>(
+            page,
+            token as string,
+            'GET',
+            `/api/sales-orders/${poLink.target_ulid}`,
+        );
+        expect(soDetail.status).toBe(200);
+        expect(soDetail.json.data).toMatchObject({
+            status: 'draft',
+            company: { id: world.defaultCompany.id },
+            customer: { id: world.customerId },
+            subtotal: po.subtotal,
+            discount_amount: po.discount_amount,
+            tax_amount: po.tax_amount,
+            grand_total: po.grand_total,
+        });
+        expect(soDetail.json.data.items[0]).toMatchObject({
+            quantity: '2.00',
+            unit_price: '1000.00',
+        });
+
+        const billDetail = await apiRequest<{
+            data: {
+                status: string;
+                supplier: { id: number };
+                branch: { id: number };
+                subtotal: string;
+                tax_amount: string;
+                grand_total: string;
+                amount_due: string;
+                items: Array<{ quantity: string; unit_price: string }>;
+            };
+        }>(
+            page,
+            token as string,
+            'GET',
+            `/api/supplier-bills/${billLink.target_ulid}`,
+            { companyId: world.secondCompany.id },
+        );
+        expect(billDetail.status).toBe(200);
+        expect(billDetail.json.data).toMatchObject({
+            status: 'draft',
+            supplier: { id: world.supplierId },
+            branch: { id: world.branchId },
+            subtotal: invoice.subtotal,
+            tax_amount: invoice.tax_amount,
+            grand_total: invoice.grand_total,
+            amount_due: '0.00',
+        });
+        expect(billDetail.json.data.items[0]).toMatchObject({
+            quantity: '3.00',
+            unit_price: '1000.00',
+        });
     });
 });

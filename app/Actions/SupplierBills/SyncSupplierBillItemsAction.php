@@ -151,7 +151,20 @@ class SyncSupplierBillItemsAction
                 ? (int) $item['tax_rule_id']
                 : null;
 
-            return [$explicitId !== null ? $taxRules->get($explicitId) : null, null];
+            if ($explicitId === null) {
+                return [null, null];
+            }
+
+            // Baris PO yang sama membawa snapshot DPP; UI mengirim tax_rule_id eksplisit saat
+            // memilih baris PO, jadi snapshot PO tetap diutamakan meski aturan live sudah berubah.
+            $snapshotOverride = $poItem !== null
+                && $poItem->tax_rule_id !== null
+                && (int) $poItem->tax_rule_id === $explicitId
+                && $poItem->dpp_multiplier_snapshot !== null
+                ? (string) $poItem->dpp_multiplier_snapshot
+                : null;
+
+            return [$taxRules->get($explicitId), $snapshotOverride];
         }
 
         if ($poItem !== null && $poItem->tax_rule_id !== null && $poItem->taxRule instanceof TaxRule) {
