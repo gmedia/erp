@@ -103,6 +103,7 @@ function AccountMultiSelect({
                         type="button"
                         variant="outline"
                         className="w-full justify-between font-normal"
+                        aria-label={t('psak118.mpm.field.accounts')}
                     >
                         <span className="truncate text-left">
                             {value.length > 0

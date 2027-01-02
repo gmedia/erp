@@ -327,6 +327,7 @@ export function PurchaseRfqFormDialog({
                         url="/api/branches"
                         value={values.branch_id}
                         initialLabel={values.branch_label}
+                        label={t('purchase_rfq.ui.form.branch')}
                         placeholder={t('purchase_rfq.ui.form.select_branch')}
                         labelFn={(item) => item.name}
                         onValueChange={(value) =>
@@ -342,6 +343,7 @@ export function PurchaseRfqFormDialog({
                         url="/api/purchase-requests"
                         value={values.purchase_request_id}
                         initialLabel={values.purchase_request_label}
+                        label={t('purchase_rfq.ui.form.purchase_request')}
                         placeholder={t(
                             'purchase_rfq.ui.form.select_purchase_request',
                         )}
@@ -447,6 +449,7 @@ export function PurchaseRfqFormDialog({
                                     url="/api/products"
                                     value={item.product_id}
                                     initialLabel={item.product_label}
+                                    label={t('purchase_rfq.ui.form.product')}
                                     placeholder={t(
                                         'purchase_rfq.ui.form.select_product',
                                     )}
@@ -468,6 +471,7 @@ export function PurchaseRfqFormDialog({
                                     url="/api/units"
                                     value={item.unit_id}
                                     initialLabel={item.unit_label}
+                                    label={t('purchase_rfq.ui.form.unit')}
                                     placeholder={t(
                                         'purchase_rfq.ui.form.select_unit',
                                     )}
@@ -620,6 +624,7 @@ export function PurchaseRfqFormDialog({
                                     url="/api/suppliers"
                                     value={supplier.supplier_id}
                                     initialLabel={supplier.supplier_label}
+                                    label={t('purchase_rfq.ui.form.supplier')}
                                     placeholder={t(
                                         'purchase_rfq.ui.form.select_supplier',
                                     )}
