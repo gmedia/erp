@@ -918,3 +918,88 @@ describe('isolasi cabang aturan dan riwayat mirror', function () {
             ->and($allLinkUlids)->toContain($hiddenLink->ulid);
     });
 });
+
+describe('filter perusahaan UNION terindeks', function () {
+    it('menggabungkan sisi sumber dan tujuan tanpa duplikat serta menjaga urutan halaman', function () {
+        $world = icAutoDocWorld();
+        $buyerBranch2 = Branch::factory()->create(['company_id' => $world['buyer']->id]);
+        $branchUser = CreatesBranchScopedUser::make($world['buyerBranch']->id, IC_AUTO_DOC_PERMISSIONS);
+
+        $outboundRule = icAutoDocRule($world);
+        $inboundRule = icAutoDocRule($world, [
+            'buyer_company_id' => $world['seller']->id,
+            'seller_company_id' => $world['buyer']->id,
+            'buyer_branch_id' => $world['sellerBranch']->id,
+            'seller_branch_id' => $world['buyerBranch']->id,
+            'buyer_supplier_id' => $world['sellerSupplier']->id,
+            'seller_customer_id' => $world['buyerCustomer']->id,
+            'buyer_warehouse_id' => $world['sellerWarehouse']->id,
+            'seller_warehouse_id' => $world['buyerWarehouse']->id,
+        ]);
+        $hiddenBranchRule = icAutoDocRule($world, [
+            'buyer_company_id' => $world['buyer']->id,
+            'seller_company_id' => $world['third']->id,
+            'buyer_branch_id' => $buyerBranch2->id,
+            'seller_branch_id' => $world['thirdBranch']->id,
+            'buyer_supplier_id' => $world['buyerSupplier']->id,
+            'seller_customer_id' => $world['thirdCustomer']->id,
+            'buyer_warehouse_id' => $world['buyerWarehouse']->id,
+            'seller_warehouse_id' => $world['thirdWarehouse']->id,
+        ]);
+
+        $makeLink = fn (IntercompanyAutoDocRule $rule, int $sourceCompanyId, int $targetCompanyId, string $generatedAt, int $offset): IntercompanyAutoDocLink => IntercompanyAutoDocLink::query()->create([
+            'rule_id' => $rule->id,
+            'source_type' => IntercompanyAutoDocLink::SOURCE_PURCHASE_ORDER,
+            'source_id' => 910000 + $offset,
+            'source_company_id' => $sourceCompanyId,
+            'target_type' => IntercompanyAutoDocLink::TARGET_SALES_ORDER,
+            'target_id' => 920000 + $offset,
+            'target_company_id' => $targetCompanyId,
+            'generated_by' => null,
+            'generated_at' => $generatedAt,
+        ]);
+
+        $outbound = $makeLink($outboundRule, $world['buyer']->id, $world['seller']->id, '2026-06-10 10:00:00', 1);
+        $bothSides = $makeLink($outboundRule, $world['buyer']->id, $world['buyer']->id, '2026-06-11 10:00:00', 2);
+        $inbound = $makeLink($inboundRule, $world['seller']->id, $world['buyer']->id, '2026-06-12 10:00:00', 3);
+        $hiddenBranch = $makeLink($hiddenBranchRule, $world['buyer']->id, $world['third']->id, '2026-06-13 10:00:00', 4);
+        $otherCompany = $makeLink($outboundRule, $world['seller']->id, $world['third']->id, '2026-06-14 10:00:00', 5);
+
+        Sanctum::actingAs($branchUser, ['*']);
+
+        getJson('/api/intercompany-auto-doc-links?per_page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.ulid', $inbound->ulid)
+            ->assertJsonPath('data.1.ulid', $bothSides->ulid)
+            ->assertJsonPath('total', 3)
+            ->assertJsonPath('per_page', 2)
+            ->assertJsonPath('last_page', 2);
+
+        getJson('/api/intercompany-auto-doc-links?per_page=2&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $outbound->ulid)
+            ->assertJsonPath('total', 3)
+            ->assertJsonPath('current_page', 2);
+
+        getJson("/api/intercompany-auto-doc-links?per_page=15&rule_ulid={$outboundRule->ulid}")
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.ulid', $bothSides->ulid)
+            ->assertJsonPath('data.1.ulid', $outbound->ulid)
+            ->assertJsonPath('total', 2);
+
+        $companyUser = createCompanyUser($world['buyer'], IC_AUTO_DOC_PERMISSIONS);
+        Sanctum::actingAs($companyUser, ['*']);
+
+        $allVisible = getJson('/api/intercompany-auto-doc-links?per_page=15')
+            ->assertOk()
+            ->assertJsonCount(4, 'data')
+            ->assertJsonPath('total', 4);
+
+        expect(collect($allVisible->json('data'))->pluck('ulid')->all())
+            ->toBe([$hiddenBranch->ulid, $inbound->ulid, $bothSides->ulid, $outbound->ulid])
+            ->not->toContain($otherCompany->ulid);
+    });
+});
