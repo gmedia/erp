@@ -73,7 +73,7 @@ test('budget account and journal entry message keys exist in both locales with t
             || str_starts_with($key, 'journal_entry_api.'),
     );
 
-    expect($keys)->toHaveCount(12);
+    expect($keys)->toHaveCount(13);
     foreach ($keys as $key) {
         expect(array_key_exists($key, $id))->toBeTrue("{$key} missing in id.json");
         expect($id[$key])->not->toBe($en[$key], "{$key} not translated");

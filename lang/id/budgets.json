@@ -18,6 +18,7 @@
     "budget_api.revision_requires_active_budget": "Hanya anggaran berstatus disetujui atau dikunci yang dapat direvisi.",
     "budget_api.revision_line_invalid": "Setiap baris revisi harus merujuk baris anggaran ini.",
     "budget_api.revision_not_draft": "Hanya revisi berstatus draf yang dapat disetujui, ditolak, atau dihapus.",
+    "budget_api.revision_stale": "Revisi ini sudah usang karena anggaran berubah setelah revisi dibuat.",
     "budget_api.alert_already_acknowledged": "Hanya peringatan anggaran berstatus terbuka yang dapat diakui.",
     "budget_api.threshold_alert_title": "Peringatan ambang anggaran: :budget pada :threshold%",
     "budget_api.threshold_alert_body": "Utilisasi :scope mencapai :utilization% (anggaran :budget_amount, realisasi :actual_amount, komitmen :committed_amount).",

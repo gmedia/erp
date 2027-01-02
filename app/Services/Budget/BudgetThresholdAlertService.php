@@ -7,6 +7,7 @@ use App\Models\BudgetThresholdAlert;
 use App\Models\User;
 use App\Notifiables\BudgetThresholdAlertEvent;
 use App\Services\NotificationService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 /**
@@ -15,6 +16,20 @@ use Illuminate\Support\Carbon;
  * Utilisasi dihitung lewat {@see BudgetCommitmentChecker::evaluateBudget()} agar SQL realisasi
  * dan komitmen tidak diduplikasi. Peringatan bersifat immutable dan idempoten lewat
  * `idempotency_key` unik sehingga penjadwalan berulang tidak membuat duplikat.
+ */
+/**
+ * @phpstan-type AlertCandidate array{
+ *     budget: Budget,
+ *     budget_line_id: int|null,
+ *     threshold: int,
+ *     period_key: string,
+ *     idempotency_key: string,
+ *     budget_amount: string,
+ *     actual_amount: string,
+ *     committed_amount: string,
+ *     utilization_percent: string,
+ *     scope_label: string,
+ * }
  */
 class BudgetThresholdAlertService
 {
@@ -35,12 +50,25 @@ class BudgetThresholdAlertService
             'would_create' => 0,
         ];
 
-        $budgets = Budget::query()
+        Budget::query()
             ->with('fiscalYear')
             ->whereIn('status', ['approved', 'locked'])
             ->when($companyId !== null, static fn ($query) => $query->where('company_id', $companyId))
-            ->orderBy('id')
-            ->get();
+            ->chunkById(100, function (Collection $budgets) use (&$stats, $dryRun): void {
+                $this->checkChunk($budgets, $dryRun, $stats);
+            });
+
+        return $stats;
+    }
+
+    /**
+     * @param  Collection<int, Budget>  $budgets
+     * @param  array{budgets: int, created: int, existing: int, would_create: int}  $stats
+     */
+    private function checkChunk(Collection $budgets, bool $dryRun, array &$stats): void
+    {
+        /** @var list<AlertCandidate> $candidates */
+        $candidates = [];
 
         foreach ($budgets as $budget) {
             $evaluation = $this->commitmentChecker->evaluateBudget($budget);
@@ -60,7 +88,7 @@ class BudgetThresholdAlertService
                         continue;
                     }
 
-                    $this->recordAlert(
+                    $candidates[] = $this->buildCandidate(
                         budget: $budget,
                         budgetLineId: $line['budget_line_id'],
                         threshold: $threshold,
@@ -70,8 +98,6 @@ class BudgetThresholdAlertService
                         committedAmount: $line['committed_amount'],
                         utilizationPercent: $line['utilization_percent'],
                         scopeLabel: '#' . $line['budget_line_id'],
-                        dryRun: $dryRun,
-                        stats: $stats,
                     );
                 }
             }
@@ -81,7 +107,7 @@ class BudgetThresholdAlertService
                     continue;
                 }
 
-                $this->recordAlert(
+                $candidates[] = $this->buildCandidate(
                     budget: $budget,
                     budgetLineId: null,
                     threshold: $threshold,
@@ -91,19 +117,25 @@ class BudgetThresholdAlertService
                     committedAmount: $evaluation['total']['committed_amount'],
                     utilizationPercent: $evaluation['total']['utilization_percent'],
                     scopeLabel: __('budgets.alert.scope_total'),
-                    dryRun: $dryRun,
-                    stats: $stats,
                 );
             }
         }
 
-        return $stats;
+        if ($candidates === []) {
+            return;
+        }
+
+        $existingKeys = $this->existingAlertKeys($candidates);
+
+        foreach ($candidates as $candidate) {
+            $this->recordAlert($candidate, $existingKeys, $dryRun, $stats);
+        }
     }
 
     /**
-     * @param  array{budgets: int, created: int, existing: int, would_create: int}  $stats
+     * @return AlertCandidate
      */
-    private function recordAlert(
+    private function buildCandidate(
         Budget $budget,
         ?int $budgetLineId,
         int $threshold,
@@ -113,22 +145,71 @@ class BudgetThresholdAlertService
         string $committedAmount,
         string $utilizationPercent,
         string $scopeLabel,
+    ): array {
+        $companyId = (int) $budget->company_id;
+
+        return [
+            'budget' => $budget,
+            'budget_line_id' => $budgetLineId,
+            'threshold' => $threshold,
+            'period_key' => $periodKey,
+            'idempotency_key' => sprintf(
+                '%d:%d:%s:%d:%s',
+                $companyId,
+                $budget->id,
+                $budgetLineId !== null ? (string) $budgetLineId : 'total',
+                $threshold,
+                $periodKey,
+            ),
+            'budget_amount' => $budgetAmount,
+            'actual_amount' => $actualAmount,
+            'committed_amount' => $committedAmount,
+            'utilization_percent' => $utilizationPercent,
+            'scope_label' => $scopeLabel,
+        ];
+    }
+
+    /**
+     * @param  list<AlertCandidate>  $candidates
+     * @return array<string, true>
+     */
+    private function existingAlertKeys(array $candidates): array
+    {
+        $keys = [];
+
+        foreach ($candidates as $candidate) {
+            $keys[] = $candidate['idempotency_key'];
+        }
+
+        $existing = [];
+
+        foreach (array_chunk(array_values(array_unique($keys)), 1000) as $keyChunk) {
+            $found = BudgetThresholdAlert::query()
+                ->whereIn('idempotency_key', $keyChunk)
+                ->pluck('idempotency_key');
+
+            foreach ($found as $key) {
+                $existing[(string) $key] = true;
+            }
+        }
+
+        return $existing;
+    }
+
+    /**
+     * @param  AlertCandidate  $candidate
+     * @param  array<string, true>  $existingKeys
+     * @param  array{budgets: int, created: int, existing: int, would_create: int}  $stats
+     */
+    private function recordAlert(
+        array $candidate,
+        array &$existingKeys,
         bool $dryRun,
         array &$stats,
     ): void {
-        $companyId = (int) $budget->company_id;
-        $idempotencyKey = sprintf(
-            '%d:%d:%s:%d:%s',
-            $companyId,
-            $budget->id,
-            $budgetLineId !== null ? (string) $budgetLineId : 'total',
-            $threshold,
-            $periodKey,
-        );
+        $idempotencyKey = $candidate['idempotency_key'];
 
-        $exists = BudgetThresholdAlert::query()->where('idempotency_key', $idempotencyKey)->exists();
-
-        if ($exists) {
+        if (isset($existingKeys[$idempotencyKey])) {
             $stats['existing']++;
 
             return;
@@ -140,32 +221,46 @@ class BudgetThresholdAlertService
             return;
         }
 
+        $budget = $candidate['budget'];
+        $companyId = (int) $budget->company_id;
+
         $alert = BudgetThresholdAlert::query()->createOrFirst(
             ['idempotency_key' => $idempotencyKey],
             [
                 'company_id' => $companyId,
                 'branch_id' => $budget->getAttribute('branch_id'),
                 'budget_id' => $budget->id,
-                'budget_line_id' => $budgetLineId,
-                'threshold_percent' => $threshold,
-                'period_key' => $periodKey,
-                'budget_amount' => $budgetAmount,
-                'actual_amount' => $actualAmount,
-                'committed_amount' => $committedAmount,
-                'utilization_percent' => $utilizationPercent,
+                'budget_line_id' => $candidate['budget_line_id'],
+                'threshold_percent' => $candidate['threshold'],
+                'period_key' => $candidate['period_key'],
+                'budget_amount' => $candidate['budget_amount'],
+                'actual_amount' => $candidate['actual_amount'],
+                'committed_amount' => $candidate['committed_amount'],
+                'utilization_percent' => $candidate['utilization_percent'],
                 'status' => BudgetThresholdAlert::STATUS_OPEN,
                 'triggered_at' => now(),
             ],
         );
 
         if (! $alert->wasRecentlyCreated) {
+            $existingKeys[$idempotencyKey] = true;
             $stats['existing']++;
 
             return;
         }
 
+        $existingKeys[$idempotencyKey] = true;
         $stats['created']++;
-        $this->notify($budget, $alert, $threshold, $scopeLabel, $utilizationPercent, $budgetAmount, $actualAmount, $committedAmount);
+        $this->notify(
+            $budget,
+            $alert,
+            $candidate['threshold'],
+            $candidate['scope_label'],
+            $candidate['utilization_percent'],
+            $candidate['budget_amount'],
+            $candidate['actual_amount'],
+            $candidate['committed_amount'],
+        );
     }
 
     private function notify(

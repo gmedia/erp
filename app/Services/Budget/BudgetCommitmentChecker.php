@@ -11,6 +11,7 @@ use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -332,6 +333,7 @@ class BudgetCommitmentChecker
         }
 
         $totalActualRaw = $this->computeActualSpent($companyId, $lineObjects);
+        $lineActuals = $this->computeActualSpentByLine($companyId, $budget);
         $windowStart = (string) $lineObjects->first()->period_start;
         $windowEnd = (string) $lineObjects->first()->period_end;
 
@@ -359,7 +361,12 @@ class BudgetCommitmentChecker
 
         foreach ($lineObjects as $lineObject) {
             $budgetRaw = $this->normalizeDecimal($lineObject->allocated_amount);
-            $actualRaw = $this->computeActualSpent($companyId, collect([$lineObject]));
+            $lineActual = $lineActuals[(int) $lineObject->id] ?? null;
+            $actualRaw = $this->actualFromDebitCredit(
+                $lineActual['debit'] ?? $this->zero(),
+                $lineActual['credit'] ?? $this->zero(),
+                (string) $lineObject->account_type,
+            );
             $totalBudgetRaw = bcadd($totalBudgetRaw, $budgetRaw, self::SCALE);
 
             $lines[] = [
@@ -620,14 +627,63 @@ class BudgetCommitmentChecker
                 $credit = $actual['credit'];
             }
 
-            $lineActual = in_array($group['account_type'], self::SPENDING_ACCOUNT_TYPES, true)
-                ? bcsub($debit, $credit, self::SCALE)
-                : bcsub($credit, $debit, self::SCALE);
+            $lineActual = $this->actualFromDebitCredit($debit, $credit, $group['account_type']);
 
             $totalActual = bcadd($totalActual, $lineActual, self::SCALE);
         }
 
         return $totalActual;
+    }
+
+    /**
+     * Fetches posted-journal debit/credit totals for every line of one budget in a single
+     * grouped query so callers do not run computeActualSpent() once per line. Lines with no
+     * journal entries are omitted (callers treat them as zero), and overlapping lines each
+     * receive their own period totals matching per-line computeActualSpent() semantics.
+     *
+     * @return array<int, array{debit: string, credit: string}>
+     */
+    private function computeActualSpentByLine(int $companyId, Budget $budget): array
+    {
+        $query = DB::table('journal_entry_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->join('budget_lines', function (JoinClause $join) use ($budget): void {
+                $join->on('budget_lines.account_id', '=', 'journal_entry_lines.account_id')
+                    ->where('budget_lines.budget_id', '=', $budget->id)
+                    ->whereColumn('journal_entries.entry_date', '>=', 'budget_lines.period_start')
+                    ->whereColumn('journal_entries.entry_date', '<=', 'budget_lines.period_end');
+            })
+            ->where('journal_entries.status', 'posted')
+            ->where('journal_entries.fiscal_year_id', (int) $budget->fiscal_year_id);
+
+        CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId);
+
+        $rows = $query
+            ->groupBy('budget_lines.id')
+            ->selectRaw(
+                'budget_lines.id as budget_line_id, '
+                . 'COALESCE(SUM(journal_entry_lines.debit), 0) as total_debit, '
+                . 'COALESCE(SUM(journal_entry_lines.credit), 0) as total_credit',
+            )
+            ->get();
+
+        $actuals = [];
+
+        foreach ($rows as $row) {
+            $actuals[(int) $row->budget_line_id] = [
+                'debit' => $this->normalizeDecimal($row->total_debit ?? 0),
+                'credit' => $this->normalizeDecimal($row->total_credit ?? 0),
+            ];
+        }
+
+        return $actuals;
+    }
+
+    private function actualFromDebitCredit(string $debit, string $credit, string $accountType): string
+    {
+        return in_array($accountType, self::SPENDING_ACCOUNT_TYPES, true)
+            ? bcsub($debit, $credit, self::SCALE)
+            : bcsub($credit, $debit, self::SCALE);
     }
 
     /**

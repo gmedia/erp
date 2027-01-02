@@ -11,8 +11,10 @@ use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\User;
+use App\Services\Budget\BudgetCommitmentChecker;
 use App\Services\BudgetVarianceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -228,6 +230,50 @@ test('approving a revision atomically updates budget lines, total, and revision_
     postJson("/api/budgets/{$budget->ulid}/revisions/{$revisionUlid}/approve")
         ->assertUnprocessable()
         ->assertJsonPath('error_code', 'budget.revision_not_draft');
+});
+
+test('approving a stale revision is rejected and does not overwrite a newer approved revision', function () {
+    $fixture = braBudget($this->companyA, $this->fiscalYear, 'approved', [
+        ['account_id' => $this->expenseAccount->id, 'allocated_amount' => '1000.00'],
+    ]);
+    $budget = $fixture['budget'];
+    $line = $fixture['lines'][0];
+
+    $revisionOneUlid = postJson("/api/budgets/{$budget->ulid}/revisions", [
+        'reason' => 'Revisi pertama',
+        'lines' => [['budget_line_id' => $line->id, 'new_amount' => '1100.00']],
+    ])->assertCreated()->json('data.ulid');
+
+    $revisionTwoUlid = postJson("/api/budgets/{$budget->ulid}/revisions", [
+        'reason' => 'Revisi kedua',
+        'lines' => [['budget_line_id' => $line->id, 'new_amount' => '1500.00']],
+    ])->assertCreated()->json('data.ulid');
+
+    postJson("/api/budgets/{$budget->ulid}/revisions/{$revisionTwoUlid}/approve")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'approved');
+
+    assertDatabaseHas('budget_lines', ['id' => $line->id, 'allocated_amount' => '1500.00']);
+    assertDatabaseHas('budgets', [
+        'id' => $budget->id,
+        'total_amount' => '1500.00',
+        'revision_number' => 2,
+    ]);
+
+    postJson("/api/budgets/{$budget->ulid}/revisions/{$revisionOneUlid}/approve")
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'budget.revision_stale');
+
+    assertDatabaseHas('budget_lines', ['id' => $line->id, 'allocated_amount' => '1500.00']);
+    assertDatabaseHas('budgets', [
+        'id' => $budget->id,
+        'total_amount' => '1500.00',
+        'revision_number' => 2,
+    ]);
+    assertDatabaseHas('budget_revisions', [
+        'ulid' => $revisionOneUlid,
+        'status' => 'draft',
+    ]);
 });
 
 test('rejecting a revision leaves budget lines and totals untouched', function () {
@@ -482,6 +528,39 @@ test('threshold check dry run creates no alerts', function () {
     ])->assertSuccessful();
 
     expect(BudgetThresholdAlert::query()->where('budget_id', $budget->id)->count())->toBe(0);
+});
+
+test('budget evaluation batches per-line actual queries and keeps multi-line totals accurate', function () {
+    $thirdExpenseAccount = Account::factory()->create(['type' => 'expense', 'code' => '51903']);
+    $fixture = braBudget($this->companyA, $this->fiscalYear, 'approved', [
+        ['account_id' => $this->expenseAccount->id, 'allocated_amount' => '1000.00'],
+        ['account_id' => $this->otherExpenseAccount->id, 'allocated_amount' => '500.00'],
+        ['account_id' => $thirdExpenseAccount->id, 'allocated_amount' => '300.00'],
+    ]);
+    $budget = $fixture['budget'];
+
+    braPostExpense($this->companyA, $this->fiscalYear, $this->expenseAccount, '800.00');
+    braPostExpense($this->companyA, $this->fiscalYear, $this->otherExpenseAccount, '450.00');
+    braPostExpense($this->companyA, $this->fiscalYear, $thirdExpenseAccount, '150.00');
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $evaluation = app(BudgetCommitmentChecker::class)->evaluateBudget($budget->refresh());
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    $actualQueries = collect($queries)
+        ->filter(fn (array $query): bool => str_contains((string) $query['query'], 'journal_entry_lines'))
+        ->count();
+
+    expect($evaluation['lines'])->toHaveCount(3)
+        ->and($evaluation['lines'][0]['actual_amount'])->toBe('800.00')
+        ->and($evaluation['lines'][1]['actual_amount'])->toBe('450.00')
+        ->and($evaluation['lines'][2]['actual_amount'])->toBe('150.00')
+        ->and($evaluation['total']['actual_amount'])->toBe('1400.00')
+        ->and($evaluation['total']['budget_amount'])->toBe('1800.00')
+        ->and($evaluation['total']['utilization_percent'])->toBe('77.78')
+        ->and($actualQueries)->toBeLessThanOrEqual(2);
 });
 
 test('alerts can be listed, filtered, and acknowledged with company and branch isolation', function () {
