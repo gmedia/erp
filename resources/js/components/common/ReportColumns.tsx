@@ -56,6 +56,7 @@ type WarehouseColumnOptions<TData> = {
     header: TranslatableLabel;
     getWarehouse: (row: TData) => WarehouseSummary;
     sortable?: boolean;
+    className?: string;
 };
 
 type StatusBadgeColumnOptions<TData> = {
@@ -167,8 +168,10 @@ export function TextCell({
 
 export function WarehouseSummaryCell({
     warehouse,
+    className,
 }: Readonly<{
     warehouse: WarehouseSummary;
+    className?: string;
 }>) {
     return (
         <SummaryCell
@@ -177,6 +180,7 @@ export function WarehouseSummaryCell({
                 warehouse?.code,
                 warehouse?.branch?.name,
             )}
+            className={className}
         />
     );
 }
@@ -335,7 +339,10 @@ export function createReportWarehouseColumn<TData>(
         header: options.header,
         sortable: options.sortable,
         renderCell: (row) => (
-            <WarehouseSummaryCell warehouse={options.getWarehouse(row)} />
+            <WarehouseSummaryCell
+                warehouse={options.getWarehouse(row)}
+                className={options.className}
+            />
         ),
     });
 }
