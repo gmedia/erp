@@ -7,6 +7,37 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.10.1] - 2027-01-02
+
+Rilis patch `v3.10.1` memuat `4` PR sejak `v3.10.0`: refresh manifest 7 shard E2E ([#2328](https://github.com/gmedia/erp/pull/2328)), hardening sisa audit Wave 5 ([#2330](https://github.com/gmedia/erp/pull/2330)), smoke E2E Wave 2–4 beserta dua perbaikan UI `blanket-agreements` ([#2331](https://github.com/gmedia/erp/pull/2331)), dan cache pengaturan bersama berversi untuk menutup race stale-write 300 detik sekaligus menstabilkan E2E `page-help` ([#2333](https://github.com/gmedia/erp/pull/2333)).
+
+**`0` migrasi baru** (`429` tetap), tanpa tabel (`329`), izin (`674`), menu (`218`), rute API, variabel lingkungan, atau seeder wajib baru. Bundel web berubah, sehingga pengguna Android memerlukan APK `versionCode 36` untuk tampilan baru; APK `29`–`35` tetap kompatibel. Rollback ke image `v3.10.0` aman sebagai rollback image saja. Ikuti [docs/upgrade/v3.10.0-to-v3.10.1.md](./docs/upgrade/v3.10.0-to-v3.10.1.md). Issue rilis: [#2334](https://github.com/gmedia/erp/issues/2334).
+
+Baseline empiris `main @ 3a9756217` (`4` commit squash, `37` berkas, `+2424 / -435` sejak tag `v3.10.0` sebelum perubahan versi rilis): `1.332` berkas test Pest (`+0`; `1.340` berkas PHP; `10` shard), `45` berkas unit test frontend (`+0`; `391` test lulus), dan `357` spec Playwright web aktif CI (`+4`; `359` total; `172` direktori aktif dari `173`; `7` shard time-balanced). Jumlah migrasi (`429`), model, controller, rute, seeder, factory, halaman, panduan, menu, dan izin tidak berubah.
+
+### Changed
+
+- **Cache pengaturan bersama berversi** ([#2333](https://github.com/gmedia/erp/pull/2333), issue [#2332](https://github.com/gmedia/erp/issues/2332)): `Setting::getManyCached()` kini menyimpan payload dalam amplop `version` dan `clearSharedCache()` memutar `app.shared_settings_version` sebelum menghapus `app.shared_settings`, sehingga pembaca yang masih memuat nilai lama tidak dapat menulis ulang nilai basi setelah pembaruan pengaturan. `Cache::forget('app.shared_settings')` langsung tetap memaksa muat ulang segar. E2E `page-help` menunggu `/api/me` termuat sebelum memulihkan pengaturan.
+- **Pengetatan perilaku sisa audit Wave 5** ([#2330](https://github.com/gmedia/erp/pull/2330), issue [#2326](https://github.com/gmedia/erp/issues/2326)):
+  - External API v1 menolak kode pelanggan duplikat (`customers.code`) yang terlihat oleh perusahaan yang sama dengan `422 external_api.ambiguous_customer_code` alih-alih memilih kandidat pertama.
+  - Mirror dokumen otomatis antar perusahaan menolak sumber Purchase Order berstatus `draft`/`cancelled`/`closed` dan Faktur Pelanggan berstatus `draft`/`cancelled`/`void` dengan `422 intercompany_auto_doc.source_status_invalid`.
+  - `SupplierReturnNotaRetur` menegakkan lingkup cabang gudang dokumen `SupplierReturn`; pengguna terbatas cabang menerima `404` untuk dokumen cabang lain.
+  - `AbstractProductRequest` membatasi `product_category_id`, `unit_id`, dan `unit_id` konversi ke perusahaan aktif atau baris global (`company_id IS NULL`).
+- **UI `blanket-agreements`** ([#2331](https://github.com/gmedia/erp/pull/2331), issue [#2329](https://github.com/gmedia/erp/issues/2329)): combobox `AsyncSelect` pada dialog buat perjanjian kini memiliki label aksesibel; setelah draf dihapus, halaman detail hanya meng-invalidate query daftar sehingga navigasi kembali tidak memicu `404` detail/rilis.
+
+### Performance
+
+- **Query batch & N+1 Wave 5** ([#2330](https://github.com/gmedia/erp/pull/2330), issue [#2326](https://github.com/gmedia/erp/issues/2326)): validasi produk/kategori/satuan dan target/item promosi penjualan di-`whereIn`; preload nota retur aktif dan total per dokumen pada daftar asal Nota Retur pembelian; batch `TaxDocumentLine` dan fallback `tax_rule_id` pada resolver Coretax (gerbang U6 tetap fail-closed per record); preload label custom field pada ekspor data pribadi; pengelompokan payload penggantian identik pada anonimisasi data pribadi. Kode galat dan terjemahan EN/ID baru ditambahkan.
+
+### Fixed
+
+- **Manifest 7 shard E2E** ([#2328](https://github.com/gmedia/erp/pull/2328), issue [#2327](https://github.com/gmedia/erp/issues/2327)): `tests/.e2e/shards.json` disegarkan dari run CI `53241539994`; stddev bobot shard turun dari `63,6` detik menjadi `0,4` detik dan shard terberat turun `14,0%`.
+- **E2E `page-help`** ([#2333](https://github.com/gmedia/erp/pull/2333), issue [#2332](https://github.com/gmedia/erp/issues/2332)): spec menunggu `GET /api/me` setelah muat ulang sebelum memulihkan `contextual_help_enabled`, lalu memverifikasi `PUT /api/admin-settings` dan pemulihan nilai.
+
+### Tests
+
+- `4` spec E2E smoke baru untuk modul Wave 2–4 (`sales-promotions`, `blanket-agreements`, `intercompany-auto-docs`, `budget-control`), sehingga spec aktif CI menjadi `357` (`359` total). Unit test `SettingTest` menambah regresi rotasi versi, race pembaca basi, dan kompatibilitas `Cache::forget`; test Pest terkait diperluas untuk hardening #2330.
+
 ## [3.10.0] - 2027-01-02
 
 Rilis minor `v3.10.0` memuat `37` PR sejak `v3.9.9`: modul baru untuk privasi UU PDP (permintaan dan insiden data pribadi), pengadaan (RFQ multi-pemasok, blanket purchase agreements), penjualan (promosi & kupon, varian produk, satuan alternatif, backorder per perusahaan), CRM (tiket dukungan dengan SLA), aset (jadwal pemeliharaan preventif), persediaan (peramalan permintaan), dasbor/analitik (layout widget per pengguna, Analitik Pivot), tata kelola (kontrol anggaran per perusahaan, dokumen otomatis antar perusahaan opt-in), serta integrasi (External API v1 tulis ber-`Idempotency-Key` dan server MCP read-only opt-in); ditambah PSAK 118/MPM, snapshot aturan pajak, pengingat tagihan bertahap, dan perbaikan stabilitas.
