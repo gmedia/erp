@@ -221,6 +221,7 @@ export default function RecruitmentApplicantsPage() {
                             table.setPage(1);
                         }}
                         url={RECRUITMENT_ENDPOINTS.vacancies}
+                        label={t('page.recruitment.vacancy')}
                         placeholder={t('page.recruitment.all_vacancies')}
                         labelFn={(item: JobVacancy) =>
                             `${item.code} - ${item.title}`

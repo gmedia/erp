@@ -225,6 +225,7 @@ export function SupportTicketFormDialog({
                 >
                     <AsyncSelect<CustomerOption>
                         url="/api/customers"
+                        label={t('support_tickets.form.customer')}
                         value={values.customer_id}
                         initialLabel={ticket?.customer?.name ?? undefined}
                         onValueChange={(value) =>
@@ -244,6 +245,7 @@ export function SupportTicketFormDialog({
                 >
                     <AsyncSelect<UserOption>
                         url="/api/users"
+                        label={t('support_tickets.form.assignee')}
                         value={values.assigned_to_user_id}
                         initialLabel={ticket?.assignee?.name ?? undefined}
                         onValueChange={(value) =>
@@ -265,6 +267,7 @@ export function SupportTicketFormDialog({
                 >
                     <AsyncSelect<InvoiceOption>
                         url="/api/customer-invoices"
+                        label={t('support_tickets.form.invoice')}
                         value={values.customer_invoice_id}
                         initialLabel={
                             ticket?.customer_invoice?.invoice_number ??
@@ -287,6 +290,7 @@ export function SupportTicketFormDialog({
                 >
                     <AsyncSelect<SalesOrderOption>
                         url="/api/sales-orders"
+                        label={t('support_tickets.form.sales_order')}
                         value={values.sales_order_id}
                         initialLabel={
                             ticket?.sales_order?.order_number ?? undefined

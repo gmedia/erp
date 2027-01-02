@@ -645,6 +645,7 @@ export function ReconcileStockVarianceDialog({
                             </Label>
                             <AsyncSelect<AccountOption>
                                 url="/api/accounts?type=expense&has_children=0&is_active=1"
+                                label={t('page.pos_variances.counter_account')}
                                 value={counterAccountId || undefined}
                                 leadingOption={{
                                     value: '',

@@ -116,6 +116,7 @@ export function ReleaseBlanketAgreementDialog({
                             <Label>{ui(t, 'release.warehouse')}</Label>
                             <AsyncSelect
                                 url="/api/warehouses"
+                                label={ui(t, 'release.warehouse')}
                                 value={warehouseId}
                                 onValueChange={setWarehouseId}
                                 placeholder={ui(

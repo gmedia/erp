@@ -625,6 +625,9 @@ export function SalesPromotionFormDialog({
                                                     id: number;
                                                     name: string;
                                                 }>
+                                                    label={t(
+                                                        'sales_promotions.form.targets',
+                                                    )}
                                                     value={
                                                         target.target_id > 0
                                                             ? String(

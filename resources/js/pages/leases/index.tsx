@@ -2298,7 +2298,7 @@ export default function LeasesPage() {
         },
         onSuccess: (_result, lease) => {
             void queryClient.invalidateQueries({ queryKey: ['leases'] });
-            void queryClient.invalidateQueries({
+            queryClient.removeQueries({
                 queryKey: ['lease', lease.ulid],
             });
             toast.success(ui(t, 'toast.delete_success'));

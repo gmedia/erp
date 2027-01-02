@@ -185,6 +185,7 @@ export function TerminalFormDialog({
                             <Label>{t('page.pos_terminals.branch')}</Label>
                             <AsyncSelect<NamedOption>
                                 url="/api/branches"
+                                label={t('page.pos_terminals.branch')}
                                 value={form.branch_id || undefined}
                                 initialLabel={
                                     terminal?.branch_name ?? undefined
@@ -206,6 +207,7 @@ export function TerminalFormDialog({
                                         ? '/api/warehouses'
                                         : `/api/warehouses?branch_id=${form.branch_id}`
                                 }
+                                label={t('page.pos_terminals.warehouse')}
                                 value={form.warehouse_id || undefined}
                                 initialLabel={
                                     terminal?.warehouse_name ?? undefined
@@ -224,6 +226,9 @@ export function TerminalFormDialog({
                             </Label>
                             <AsyncSelect<AccountOption>
                                 url="/api/accounts?postable=1"
+                                label={t(
+                                    'page.pos_terminals.cash_drawer_account',
+                                )}
                                 value={form.cash_drawer_account_id || undefined}
                                 initialLabel={
                                     terminal?.cash_drawer_account_label ??
@@ -248,6 +253,9 @@ export function TerminalFormDialog({
                             </Label>
                             <AsyncSelect<NamedOption>
                                 url="/api/customers"
+                                label={t(
+                                    'page.pos_terminals.default_walkin_customer',
+                                )}
                                 value={
                                     form.default_walkin_customer_id || undefined
                                 }
@@ -273,6 +281,9 @@ export function TerminalFormDialog({
                             </Label>
                             <AsyncSelect<GatewayOption>
                                 url="/api/payment-gateway-configs"
+                                label={t(
+                                    'page.pos_terminals.payment_gateway_config',
+                                )}
                                 value={
                                     form.payment_gateway_config_id || undefined
                                 }

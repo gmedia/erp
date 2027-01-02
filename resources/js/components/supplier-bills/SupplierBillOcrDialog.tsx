@@ -350,6 +350,10 @@ function OcrJobCard({
                         value={selectedSupplierId || undefined}
                         onValueChange={onSupplierChange}
                         url="/api/suppliers"
+                        label={tr(
+                            'ap_ocr.ui.supplier_override',
+                            'Supplier override',
+                        )}
                         placeholder={tr(
                             'ap_ocr.ui.supplier_override_placeholder',
                             'Select supplier',

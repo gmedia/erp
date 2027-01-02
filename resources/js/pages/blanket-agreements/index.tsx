@@ -147,7 +147,7 @@ export default function BlanketAgreementsPage() {
             toast.success(ui(t, 'toast.deleted'));
             setDeleteTarget(null);
             await queryClient.invalidateQueries({
-                queryKey: BLANKET_AGREEMENT_QUERY_KEY,
+                queryKey: [...BLANKET_AGREEMENT_QUERY_KEY, 'list'],
             });
         },
         onError: (error) => handleApiError(error, ui(t, 'toast.delete_failed')),

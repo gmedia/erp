@@ -152,6 +152,7 @@ export function WorkCenterFormDialog({
                         value={form.branch_id}
                         onValueChange={(value) => set('branch_id', value)}
                         url="/api/branches"
+                        label={t('page.work_centers.branch')}
                         labelFn={(branch) => branch.name}
                         placeholder={t('page.work_centers.branch_company_wide')}
                         leadingOption={{

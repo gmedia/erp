@@ -238,6 +238,7 @@ export function QcPlanFormDialog({
                         value={form.product_id}
                         onValueChange={(value) => set('product_id', value)}
                         url="/api/products"
+                        label={t('page.qc_inspections.product')}
                         labelFn={(product) =>
                             `${product.code} — ${product.name}`
                         }
@@ -259,6 +260,7 @@ export function QcPlanFormDialog({
                             set('product_category_id', value)
                         }
                         url="/api/product-categories"
+                        label={t('page.qc_inspections.category')}
                         labelFn={(category) => category.name}
                         placeholder={t('page.qc_inspections.any_category')}
                         leadingOption={{

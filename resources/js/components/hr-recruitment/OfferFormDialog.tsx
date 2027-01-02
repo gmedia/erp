@@ -84,6 +84,7 @@ export function OfferFormDialog({
                     value={form.job_applicant_id}
                     onValueChange={(value) => set('job_applicant_id', value)}
                     url="/api/job-applicants"
+                    label={t('page.recruitment.applicant')}
                     placeholder={t('page.recruitment.select_applicant')}
                     labelFn={(item: JobApplicant) =>
                         `${item.name} (${item.email})`
@@ -98,6 +99,7 @@ export function OfferFormDialog({
                     value={form.position_id}
                     onValueChange={(value) => set('position_id', value)}
                     url="/api/positions"
+                    label={t('page.recruitment.position')}
                     placeholder={t('page.recruitment.select_position')}
                 />
             </div>

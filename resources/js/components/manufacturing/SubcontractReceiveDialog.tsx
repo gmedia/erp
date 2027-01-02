@@ -150,6 +150,7 @@ export function SubcontractReceiveDialog({
                             setWarehouseBinId('');
                         }}
                         url={warehouseUrl}
+                        label={t('page.subcontract_orders.warehouse')}
                         labelFn={(warehouse) => warehouse.name}
                         placeholder={t(
                             'page.subcontract_orders.select_warehouse',
@@ -164,6 +165,7 @@ export function SubcontractReceiveDialog({
                         value={warehouseBinId}
                         onValueChange={setWarehouseBinId}
                         url={binUrl}
+                        label={t('page.subcontract_orders.bin')}
                         labelFn={(bin) =>
                             bin.name ? `${bin.code} — ${bin.name}` : bin.code
                         }

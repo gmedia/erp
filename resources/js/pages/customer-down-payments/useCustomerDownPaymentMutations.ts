@@ -13,10 +13,7 @@ export function useCustomerDownPaymentMutations() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
 
-    const invalidate = () => {
-        void queryClient.invalidateQueries({
-            queryKey: CUSTOMER_DOWN_PAYMENT_QUERY_KEY,
-        });
+    const invalidateRelated = () => {
         void queryClient.invalidateQueries({
             queryKey: ['customer-invoices'],
         });
@@ -35,6 +32,13 @@ export function useCustomerDownPaymentMutations() {
         void queryClient.invalidateQueries({
             queryKey: ['aging-dashboard'],
         });
+    };
+
+    const invalidate = () => {
+        void queryClient.invalidateQueries({
+            queryKey: CUSTOMER_DOWN_PAYMENT_QUERY_KEY,
+        });
+        invalidateRelated();
     };
 
     const saveMutation = useMutation({
@@ -84,8 +88,14 @@ export function useCustomerDownPaymentMutations() {
         mutationFn: async ({ ulid }: { ulid: string }) => {
             await axios.delete(`${CUSTOMER_DOWN_PAYMENT_ENDPOINT}/${ulid}`);
         },
-        onSuccess: () => {
-            invalidate();
+        onSuccess: (_data, { ulid }) => {
+            queryClient.removeQueries({
+                queryKey: [...CUSTOMER_DOWN_PAYMENT_QUERY_KEY, 'detail', ulid],
+            });
+            void queryClient.invalidateQueries({
+                queryKey: [...CUSTOMER_DOWN_PAYMENT_QUERY_KEY, 'list'],
+            });
+            invalidateRelated();
             toast.success(t('page.customer_down_payments.toast.deleted'));
         },
     });

@@ -219,6 +219,7 @@ export function SubcontractOrderFormDialog({
                         value={form.supplier_id}
                         onValueChange={(value) => set('supplier_id', value)}
                         url="/api/suppliers"
+                        label={t('page.subcontract_orders.supplier')}
                         labelFn={(supplier) => supplier.name}
                         placeholder={t(
                             'page.subcontract_orders.select_supplier',
@@ -234,6 +235,7 @@ export function SubcontractOrderFormDialog({
                         value={form.branch_id}
                         onValueChange={(value) => set('branch_id', value)}
                         url="/api/branches"
+                        label={t('page.subcontract_orders.branch')}
                         labelFn={(branch) => branch.name}
                         placeholder={t('page.subcontract_orders.select_branch')}
                         disabled={record !== null}
@@ -250,6 +252,7 @@ export function SubcontractOrderFormDialog({
                             set('bill_of_material_id', value)
                         }
                         url="/api/boms"
+                        label={t('page.subcontract_orders.bom')}
                         labelFn={(bom) => `${bom.code} — ${bom.name}`}
                         placeholder={t('page.subcontract_orders.select_bom')}
                         leadingOption={{
@@ -273,6 +276,7 @@ export function SubcontractOrderFormDialog({
                             set('production_order_id', value)
                         }
                         url="/api/production-orders"
+                        label={t('page.subcontract_orders.production_order')}
                         labelFn={(order) => order.order_number}
                         placeholder={t(
                             'page.subcontract_orders.select_production_order',
@@ -339,6 +343,9 @@ export function SubcontractOrderFormDialog({
                                         setItem(index, 'product_id', value)
                                     }
                                     url="/api/products"
+                                    label={t(
+                                        'page.subcontract_orders.select_product',
+                                    )}
                                     labelFn={(product) =>
                                         `${product.code} — ${product.name}`
                                     }

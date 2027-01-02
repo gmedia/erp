@@ -238,6 +238,7 @@ export function QcInspectionFormDialog({
                         value={form.source_id}
                         onValueChange={(value) => set('source_id', value)}
                         url={sourceUrl}
+                        label={t('page.qc_inspections.source')}
                         labelFn={(source) =>
                             source.gr_number ??
                             source.order_number ??
@@ -257,6 +258,7 @@ export function QcInspectionFormDialog({
                             set('product_lot_id', '');
                         }}
                         url="/api/products"
+                        label={t('page.qc_inspections.product')}
                         labelFn={(product) =>
                             `${product.code} — ${product.name}`
                         }
@@ -271,6 +273,7 @@ export function QcInspectionFormDialog({
                         value={form.product_lot_id}
                         onValueChange={(value) => set('product_lot_id', value)}
                         url={lotUrl}
+                        label={t('page.qc_inspections.lot')}
                         labelFn={(lot) => lot.lot_number}
                         placeholder={t('page.qc_inspections.no_lot')}
                         leadingOption={{

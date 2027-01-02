@@ -29,12 +29,14 @@ const closingTypeOptions = [
 ];
 
 function FiscalYearFilterSelect({
+    label,
     placeholder,
-}: Readonly<{ placeholder: TranslatableLabel }>) {
+}: Readonly<{ label?: string; placeholder: TranslatableLabel }>) {
     const translatedPlaceholder = useTranslatableText(placeholder);
     return (
         <AsyncSelect
             url="/api/fiscal-years"
+            label={label}
             placeholder={translatedPlaceholder}
         />
     );

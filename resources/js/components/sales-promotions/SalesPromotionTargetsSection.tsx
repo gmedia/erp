@@ -207,6 +207,7 @@ export function SalesPromotionTargetsSection({
                                 </Label>
                                 <AsyncSelect<{ id: number; name: string }>
                                     key={addType}
+                                    label={t('sales_promotions.targets.target')}
                                     value={
                                         addTargetId === ''
                                             ? undefined

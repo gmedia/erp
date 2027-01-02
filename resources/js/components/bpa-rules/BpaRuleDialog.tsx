@@ -164,7 +164,7 @@ function BpaRuleDialog({ entity, catalog, isSaving, onClose, onSubmit }: Readonl
                             </Select>
                         </div>
                         <div className="space-y-1.5"><Label htmlFor="bpa-rule-branch">{ui('dialog.branch')}</Label>
-                            <AsyncSelect<{ id: number; name: string }> value={branch} onValueChange={setBranch} url="/api/branches" placeholder={ui('dialog.branch_placeholder')} leadingOption={{ value: 'all', label: ui('dialog.branch_all') }} initialLabel={entity?.branch?.name} />
+                            <AsyncSelect<{ id: number; name: string }> value={branch} onValueChange={setBranch} url="/api/branches" label={ui('dialog.branch')} placeholder={ui('dialog.branch_placeholder')} leadingOption={{ value: 'all', label: ui('dialog.branch_all') }} initialLabel={entity?.branch?.name} />
                         </div>
                         <div className="flex items-center justify-between gap-3 rounded-md bg-secondary px-3 py-2 md:col-span-2"><Label htmlFor="bpa-rule-active">{ui('dialog.active')}</Label><Switch id="bpa-rule-active" checked={isActive} onCheckedChange={setIsActive} /></div>
                     </div>

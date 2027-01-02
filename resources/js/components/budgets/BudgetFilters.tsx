@@ -10,12 +10,14 @@ import {
 } from '@/components/common/TranslatedText';
 
 function FiscalYearFilterSelect({
+    label,
     placeholder,
-}: Readonly<{ placeholder: TranslatableLabel }>) {
+}: Readonly<{ label?: string; placeholder: TranslatableLabel }>) {
     const translatedPlaceholder = useTranslatableText(placeholder);
     return (
         <AsyncSelect
             url="/api/fiscal-years"
+            label={label}
             placeholder={translatedPlaceholder}
             preferredMetaKey="preferred_fiscal_year_id"
         />
