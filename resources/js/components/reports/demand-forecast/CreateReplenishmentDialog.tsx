@@ -78,17 +78,13 @@ function rowKey(row: DemandForecastReportItem): string {
 
 function newSupplierRow(): SupplierRow {
     return {
-        key: Math.random().toString(36).slice(2),
+        key: crypto.randomUUID(),
         supplier_id: '',
     };
 }
 
 function newIdempotencyKey(): string {
-    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-        return crypto.randomUUID();
-    }
-
-    return `replenishment-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return crypto.randomUUID();
 }
 
 function singleNumber(values: Array<number | null | undefined>): number | null {

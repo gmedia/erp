@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Reports\CreateDraftReplenishmentFromForecastAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\DemandForecastReplenishmentRun;
@@ -16,9 +18,11 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseReorderPoint;
+use App\Services\Inventory\DemandForecastService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -128,6 +132,44 @@ function dfrPayload(array $setup, array $overrides = []): array
             'estimated_unit_price' => '2500',
         ]],
     ], $overrides);
+}
+
+/**
+ * @param  array<string, mixed>  $payload
+ * @return array<string, mixed>
+ */
+function dfrExecuteAction(array $payload, int $companyId, ?User $actor = null): array
+{
+    return app(CreateDraftReplenishmentFromForecastAction::class)->execute($payload, $companyId, $actor);
+}
+
+function dfrExpectValidationError(callable $callback, string $field): void
+{
+    $thrown = false;
+
+    try {
+        $callback();
+    } catch (ValidationException $exception) {
+        $thrown = true;
+        expect($exception->errors())->toHaveKey($field);
+    }
+
+    expect($thrown)->toBeTrue();
+}
+
+function dfrExpectScopeForbidden(callable $callback): void
+{
+    $thrown = false;
+
+    try {
+        $callback();
+    } catch (ApiErrorException $exception) {
+        $thrown = true;
+        expect($exception->getStatusCode())->toBe(403)
+            ->and($exception->errorCode)->toBe('company.scope_forbidden');
+    }
+
+    expect($thrown)->toBeTrue();
 }
 
 /**
@@ -702,4 +744,559 @@ test('another company cannot pre-squat the deterministic cli daily key', functio
     expect(DemandForecastReplenishmentRun::query()->where('idempotency_key', $cliKey)->count())->toBe(2)
         ->and(PurchaseRequest::query()->where('company_id', $company->id)->count())->toBe(1)
         ->and(PurchaseRequest::query()->where('company_id', $otherCompany->id)->count())->toBe(1);
+});
+
+test('merges duplicate product lines, defaults unit and cost, and generates idempotency key when omitted', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    dfrActingUser($setup['branch'], ['stock_monitor', 'purchase_request.create']);
+
+    $payload = dfrPayload($setup, [
+        'department_id' => null,
+        'needed_by_date' => null,
+        'notes' => null,
+    ]);
+    unset($payload['idempotency_key']);
+    $payload['items'] = [
+        [
+            'product_id' => $setup['product']->id,
+            'quantity' => '2',
+        ],
+        [
+            'product_id' => $setup['product']->id,
+            'quantity' => '3',
+            'unit_id' => $setup['unit']->id,
+            'notes' => 'Catatan gabungan',
+        ],
+        [
+            'product_id' => $setup['product']->id,
+            'quantity' => '1.5',
+            'notes' => 'Catatan gabungan',
+        ],
+        [
+            'product_id' => $setup['product']->id,
+            'quantity' => '0.5',
+        ],
+    ];
+
+    $response = postJson('/api/reports/demand-forecast/replenishments', $payload)
+        ->assertCreated()
+        ->assertJsonPath('data.item_count', 1)
+        ->assertJsonPath('data.total_requested_qty', '7.0000');
+
+    $run = DemandForecastReplenishmentRun::query()
+        ->where('ulid', $response->json('data.ulid'))
+        ->firstOrFail();
+    $purchaseRequest = PurchaseRequest::query()
+        ->where('ulid', $response->json('data.document.ulid'))
+        ->firstOrFail();
+    $item = $purchaseRequest->items()->firstOrFail();
+
+    expect($run->idempotency_key)->toHaveLength(26)
+        ->and($purchaseRequest->department_id)->toBeNull()
+        ->and($purchaseRequest->required_date)->toBeNull()
+        ->and($purchaseRequest->notes)->toBeNull()
+        ->and((string) $item->quantity)->toBe('7.00')
+        ->and($item->unit_id)->toBe($setup['unit']->id)
+        ->and((string) $item->estimated_unit_price)->toBe('2500.00')
+        ->and($item->notes)->toBe('Catatan gabungan');
+});
+
+test('rejects duplicate product lines that resolve to different units', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    $alternateUnit = Unit::factory()->create(['company_id' => $company->id]);
+    dfrActingUser($setup['branch'], ['stock_monitor', 'purchase_request.create']);
+
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($setup, [
+        'items' => [
+            [
+                'product_id' => $setup['product']->id,
+                'quantity' => '1',
+            ],
+            [
+                'product_id' => $setup['product']->id,
+                'quantity' => '1',
+                'unit_id' => $alternateUnit->id,
+            ],
+        ],
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('items.1.unit_id');
+
+    expect(PurchaseRequest::query()->count())->toBe(0);
+});
+
+test('rejects purchase request quantities that round below the minimum precision', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    dfrActingUser($setup['branch'], ['stock_monitor', 'purchase_request.create']);
+
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($setup, [
+        'items' => [[
+            'product_id' => $setup['product']->id,
+            'quantity' => '0.004',
+        ]],
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('items.0.quantity');
+
+    expect(PurchaseRequest::query()->count())->toBe(0);
+});
+
+test('rejects units owned by another company', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    $otherCompany = Company::factory()->create(['is_default' => false]);
+    $foreignUnit = Unit::factory()->create(['company_id' => $otherCompany->id]);
+    dfrActingUser($setup['branch'], ['stock_monitor', 'purchase_request.create']);
+
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($setup, [
+        'items' => [[
+            'product_id' => $setup['product']->id,
+            'quantity' => '1',
+            'unit_id' => $foreignUnit->id,
+        ]],
+    ]))
+        ->assertForbidden()
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    expect(PurchaseRequest::query()->count())->toBe(0);
+});
+
+test('replays a purchase rfq replenishment idempotently', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    dfrActingUser($setup['branch'], ['stock_monitor', 'purchase_rfq.create']);
+    $payload = dfrPayload($setup, [
+        'target_type' => 'purchase_rfq',
+        'idempotency_key' => 'dfr-rfq-replay',
+        'supplier_ids' => [$setup['supplier']->id],
+    ]);
+
+    $first = postJson('/api/reports/demand-forecast/replenishments', $payload)
+        ->assertCreated()
+        ->assertJsonPath('data.idempotent_replay', false);
+
+    postJson('/api/reports/demand-forecast/replenishments', $payload)
+        ->assertOk()
+        ->assertJsonPath('data.idempotent_replay', true)
+        ->assertJsonPath('data.ulid', $first->json('data.ulid'))
+        ->assertJsonPath('data.document.type', 'purchase_rfq')
+        ->assertJsonPath('data.document.ulid', $first->json('data.document.ulid'));
+
+    expect(PurchaseRfq::query()->count())->toBe(1)
+        ->and(DemandForecastReplenishmentRun::query()->where('idempotency_key', 'dfr-rfq-replay')->count())->toBe(1);
+});
+
+test('history list filters runs by target type', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    dfrActingUser($setup['branch'], [
+        'stock_monitor',
+        'purchase_request.create',
+        'purchase_rfq.create',
+    ]);
+
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($setup, [
+        'idempotency_key' => 'dfr-history-pr',
+    ]))->assertCreated();
+
+    postJson('/api/reports/demand-forecast/replenishments', dfrPayload($setup, [
+        'target_type' => 'purchase_rfq',
+        'idempotency_key' => 'dfr-history-rfq',
+    ]))->assertCreated();
+
+    getJson('/api/reports/demand-forecast/replenishments?target_type=purchase_rfq')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.target_type', 'purchase_rfq')
+        ->assertJsonPath('data.0.idempotency_key', 'dfr-history-rfq');
+
+    getJson('/api/reports/demand-forecast/replenishments?target_type=invalid')
+        ->assertOk()
+        ->assertJsonCount(2, 'data');
+});
+
+test('action rejects malformed target, idempotency key, branch, and items payloads directly', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    $companyId = $company->id;
+    $valid = dfrPayload($setup);
+
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'target_type' => 'purchase_order'], $companyId),
+        'target_type',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'idempotency_key' => ['not-a-string']], $companyId),
+        'idempotency_key',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'idempotency_key' => '   '], $companyId),
+        'idempotency_key',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'idempotency_key' => str_repeat('a', 192)], $companyId),
+        'idempotency_key',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'branch_id' => 999999], $companyId),
+        'branch_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'items' => 'not-an-array'], $companyId),
+        'items',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([
+            ...$valid,
+            'items' => array_fill(0, 201, [
+                'product_id' => $setup['product']->id,
+                'quantity' => '1',
+            ]),
+        ], $companyId),
+        'items',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'items' => ['not-an-array']], $companyId),
+        'items.0',
+    );
+
+    expect(DemandForecastReplenishmentRun::query()->count())->toBe(0);
+});
+
+test('action rejects invalid item fields, dates, and reference ids directly', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    $companyId = $company->id;
+    $valid = dfrPayload($setup);
+
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([
+            ...$valid,
+            'items' => [['product_id' => 'abc', 'quantity' => '1']],
+        ], $companyId),
+        'items.0.product_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([
+            ...$valid,
+            'items' => [['product_id' => 999999, 'quantity' => '1']],
+        ], $companyId),
+        'items.0.product_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([
+            ...$valid,
+            'items' => [['product_id' => $setup['product']->id, 'quantity' => 'abc']],
+        ], $companyId),
+        'items.0.quantity',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([
+            ...$valid,
+            'items' => [[
+                'product_id' => $setup['product']->id,
+                'quantity' => '1',
+                'estimated_unit_price' => '-5',
+            ]],
+        ], $companyId),
+        'items.0.estimated_unit_price',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([
+            ...$valid,
+            'items' => [[
+                'product_id' => $setup['product']->id,
+                'quantity' => '1',
+                'unit_id' => 999999,
+            ]],
+        ], $companyId),
+        'items.0.unit_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([
+            ...$valid,
+            'items' => [[
+                'product_id' => $setup['product']->id,
+                'quantity' => '1',
+                'unit_id' => 'abc',
+            ]],
+        ], $companyId),
+        'items.0.unit_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'department_id' => 999999], $companyId),
+        'department_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'warehouse_id' => 999999], $companyId),
+        'warehouse_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'warehouse_id' => 'abc'], $companyId),
+        'warehouse_id',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'supplier_ids' => 'not-an-array'], $companyId),
+        'supplier_ids',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'supplier_ids' => [999999]], $companyId),
+        'supplier_ids.0',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'needed_by_date' => 20260615], $companyId),
+        'needed_by_date',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'needed_by_date' => '15-06-2026'], $companyId),
+        'needed_by_date',
+    );
+    dfrExpectValidationError(
+        fn () => dfrExecuteAction([...$valid, 'needed_by_date' => '2026-06-14'], $companyId),
+        'needed_by_date',
+    );
+
+    expect(DemandForecastReplenishmentRun::query()->count())->toBe(0);
+});
+
+test('action enforces company and branch scope guards directly', function () {
+    $company = dfrCompany();
+    $branchA1 = Branch::factory()->create(['company_id' => $company->id]);
+    $branchA2 = Branch::factory()->create(['company_id' => $company->id]);
+    $setupA1 = dfrSetup($company, $branchA1);
+    $setupA2 = dfrSetup($company, $branchA2);
+    $companyB = Company::factory()->create(['is_default' => false]);
+    $setupB = dfrSetup($companyB);
+    $companyId = $company->id;
+
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, ['branch_id' => $setupB['branch']->id]),
+        $companyId,
+    ));
+
+    $foreignWarehouse = Warehouse::factory()->create(['branch_id' => $branchA1->id]);
+    $foreignWarehouse->forceFill(['company_id' => $companyB->id])->save();
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, ['warehouse_id' => $foreignWarehouse->id]),
+        $companyId,
+    ));
+
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, ['warehouse_id' => $setupA2['warehouse']->id]),
+        $companyId,
+    ));
+
+    $globalWarehouse = Warehouse::factory()->create(['branch_id' => $branchA1->id]);
+    $globalWarehouse->forceFill(['company_id' => null, 'branch_id' => null])->save();
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, ['warehouse_id' => $globalWarehouse->id]),
+        $companyId,
+    ));
+
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, [
+            'target_type' => 'purchase_rfq',
+            'supplier_ids' => [$setupB['supplier']->id],
+        ]),
+        $companyId,
+    ));
+
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, [
+            'target_type' => 'purchase_rfq',
+            'supplier_ids' => [$setupA2['supplier']->id],
+        ]),
+        $companyId,
+    ));
+
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, [
+            'items' => [['product_id' => $setupB['product']->id, 'quantity' => '1']],
+        ]),
+        $companyId,
+    ));
+
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA1, [
+            'items' => [['product_id' => $setupA2['product']->id, 'quantity' => '1']],
+        ]),
+        $companyId,
+    ));
+
+    $actor = CreatesBranchScopedUser::make($branchA1->id, [
+        'stock_monitor',
+        'purchase_request.create',
+    ]);
+    dfrExpectScopeForbidden(fn () => dfrExecuteAction(
+        dfrPayload($setupA2),
+        $companyId,
+        $actor,
+    ));
+
+    expect(PurchaseRequest::query()->count())->toBe(0)
+        ->and(PurchaseRfq::query()->count())->toBe(0)
+        ->and(DemandForecastReplenishmentRun::query()->count())->toBe(0);
+});
+
+test('action accepts numeric string product ids and empty supplier ids', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+
+    $result = dfrExecuteAction(dfrPayload($setup, [
+        'idempotency_key' => 'dfr-direct-string-id',
+        'supplier_ids' => '',
+        'items' => [[
+            'product_id' => (string) $setup['product']->id,
+            'quantity' => '2.5',
+        ]],
+    ]), $company->id);
+
+    expect($result['idempotent_replay'])->toBeFalse()
+        ->and($result['document'])->toBeInstanceOf(PurchaseRequest::class)
+        ->and($result['document']->items()->firstOrFail()->unit_id)->toBe($setup['unit']->id);
+});
+
+test('action accepts branch and warehouse with null company id via default company fallback', function () {
+    $company = dfrCompany();
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    $branch->forceFill(['company_id' => null])->save();
+    $setup = dfrSetup($company, $branch);
+    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+    $warehouse->forceFill(['company_id' => null])->save();
+
+    $result = dfrExecuteAction(dfrPayload($setup, [
+        'idempotency_key' => 'dfr-direct-null-company',
+        'warehouse_id' => $warehouse->id,
+    ]), $company->id);
+
+    expect($result['document'])->toBeInstanceOf(PurchaseRequest::class)
+        ->and($result['run']->forecast_params_json['warehouse_id'])->toBe($warehouse->id);
+});
+
+test('command rejects invalid options, unknown companies or branches, and mismatched warehouse scope', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+    $otherCompany = Company::factory()->create(['is_default' => false]);
+    $otherSetup = dfrSetup($otherCompany);
+    $otherBranch = Branch::factory()->create(['company_id' => $company->id]);
+    $otherBranchWarehouse = Warehouse::factory()->create(['branch_id' => $otherBranch->id]);
+    $nullCompanyBranch = Branch::factory()->create(['company_id' => $company->id]);
+    $nullCompanyBranch->forceFill(['company_id' => null])->save();
+    $nullCompanySetup = dfrSetup($company, $nullCompanyBranch);
+    dfrSeedForecast($setup);
+    dfrSeedForecast($nullCompanySetup);
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => 'abc',
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--warehouse' => 'abc',
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--days' => '45',
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--min-qty' => 'abc',
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => 999999,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => 999999,
+        '--target' => 'purchase_request',
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $otherSetup['branch']->id,
+        '--target' => 'purchase_request',
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--warehouse' => 999999,
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--warehouse' => $otherBranchWarehouse->id,
+    ])->assertFailed();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => (string) $company->id,
+        '--branch' => (string) $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--warehouse' => (string) $setup['warehouse']->id,
+        '--days' => '60',
+        '--dry-run' => true,
+    ])->assertSuccessful();
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $nullCompanyBranch->id,
+        '--target' => 'purchase_request',
+        '--dry-run' => true,
+    ])->assertSuccessful();
+
+    expect(PurchaseRequest::query()->count())->toBe(0)
+        ->and(DemandForecastReplenishmentRun::query()->count())->toBe(0);
+});
+
+test('command reports action validation failures without creating drafts', function () {
+    $company = dfrCompany();
+    $setup = dfrSetup($company);
+
+    $this->mock(DemandForecastService::class, function ($mock) use ($setup): void {
+        $mock->shouldReceive('forecast')->once()->andReturn([
+            'rows' => [[
+                'product' => ['id' => $setup['product']->id],
+                'suggested_reorder_qty' => '0.004',
+            ]],
+        ]);
+    });
+
+    artisan('demand-forecast:generate-draft-replenishments', [
+        '--company' => $company->id,
+        '--branch' => $setup['branch']->id,
+        '--target' => 'purchase_request',
+        '--min-qty' => '0',
+    ])->assertFailed();
+
+    expect(PurchaseRequest::query()->count())->toBe(0)
+        ->and(DemandForecastReplenishmentRun::query()->count())->toBe(0);
 });

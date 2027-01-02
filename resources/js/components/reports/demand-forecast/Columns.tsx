@@ -110,12 +110,17 @@ function ReplenishmentSelectAllHeader({
     const anySelectable = table
         .getRowModel()
         .rows.some((row) => row.getCanSelect());
+    let checked: boolean | 'indeterminate' = false;
+
+    if (allSelected) {
+        checked = true;
+    } else if (someSelected) {
+        checked = 'indeterminate';
+    }
 
     return (
         <Checkbox
-            checked={
-                allSelected ? true : someSelected ? 'indeterminate' : false
-            }
+            checked={checked}
             disabled={!anySelectable}
             onCheckedChange={(value) =>
                 table.toggleAllPageRowsSelected(!!value)
