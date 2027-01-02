@@ -7,6 +7,31 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.10.2] - 2027-01-02
+
+Rilis patch `v3.10.2` memuat `4` PR sejak `v3.10.1`: perbaikan advisory `composer audit` melalui patch `spomky-labs/cbor-php` `3.5.0` → `3.5.2` beserta catatan audit dependensi dan guard `docker exec -u sail` ([#2338](https://github.com/gmedia/erp/pull/2338)), `4` spec smoke E2E baru untuk modul Wave 1–4 beserta `3` perbaikan UI ([#2340](https://github.com/gmedia/erp/pull/2340)), integration test go-live lintas modul 2026→2027 beserta perbaikan `tax_rule_id` pada konversi Sales Order → Faktur Pelanggan ([#2342](https://github.com/gmedia/erp/pull/2342)), dan top-N `UNION` pada daftar tautan dokumen otomatis antar perusahaan ([#2343](https://github.com/gmedia/erp/pull/2343)).
+
+**`0` migrasi baru** (`429` tetap), tanpa tabel (`329`), izin (`674`), menu (`218`), rute API, variabel lingkungan, atau seeder wajib baru. Bundel web berubah, sehingga pengguna Android memerlukan APK `versionCode 37` untuk tampilan baru; APK `29`–`36` tetap kompatibel. Rollback ke image `v3.10.1` aman sebagai rollback image saja. Ikuti [docs/upgrade/v3.10.1-to-v3.10.2.md](./docs/upgrade/v3.10.1-to-v3.10.2.md). Issue rilis: [#2344](https://github.com/gmedia/erp/issues/2344).
+
+Baseline empiris `main @ b1d1a3c4e` (`4` commit squash, `16` berkas, `+2160 / -35` sejak tag `v3.10.1` sebelum perubahan versi rilis): `1.333` berkas test Pest (`+1`; `1.341` berkas PHP; `10` shard), `45` berkas unit test frontend (`+0`; `391` test lulus), dan `361` spec Playwright web aktif CI (`+4`; `363` total; `175` direktori aktif dari `176`; `7` shard time-balanced). Jumlah migrasi (`429`), model, controller, rute, seeder, factory, halaman, panduan, menu, dan izin tidak berubah.
+
+### Changed
+
+- **Audit dependensi Composer bersih** ([#2338](https://github.com/gmedia/erp/pull/2338), issue [#2336](https://github.com/gmedia/erp/issues/2336)): `spomky-labs/cbor-php` di-patch `3.5.0` → `3.5.2` pada `composer.lock` untuk menutup advisory medium `PKSA-mrw2-86qh-r9n4` / `GHSA-g5f9-xc77-6mhq`; `composer audit` dan `composer audit --locked` kini `0` advisory tanpa perubahan kode aplikasi. Catatan baseline audit Composer/npm ditambahkan di [docs/operations/dependency-audit-notes.md](./docs/operations/dependency-audit-notes.md), dan `docker exec` wajib memakai `-u sail` (termasuk fallback `scripts/ops/run-octane-soak.sh`).
+
+### Fixed
+
+- **Konversi Sales Order → Faktur Pelanggan mempertahankan aturan pajak** ([#2342](https://github.com/gmedia/erp/pull/2342), issue [#2339](https://github.com/gmedia/erp/issues/2339)): `GenerateInvoiceFromSalesOrderAction` kini menyalin `tax_rule_id` baris Sales Order dan menyinkronkan snapshot pajak item faktur melalui `SyncCustomerInvoiceTaxLinesAction`, termasuk saat hanya aturan pajak eksplisit yang tersedia.
+- **Tiga perbaikan UI hasil smoke E2E Wave 1–4** ([#2340](https://github.com/gmedia/erp/pull/2340), issue [#2337](https://github.com/gmedia/erp/issues/2337)): `PurchaseRfqFormDialog` memberi label aksesibel pada `AsyncSelect`, `usePurchaseRfqs` hanya meng-invalidate query daftar saat hapus sehingga tidak memicu `404` detail/perbandingan, dan `Psak118MpmManagerDialog` memberi `aria-label` pada pemicu multi-pilih akun.
+
+### Performance
+
+- **Top-N `UNION` pada daftar tautan dokumen otomatis antar perusahaan** ([#2343](https://github.com/gmedia/erp/pull/2343), issue [#2341](https://github.com/gmedia/erp/issues/2341)): `IntercompanyAutoDocLinkController@index` mengganti filter `OR` lintas kolom sumber/tujuan dengan `UNION` berindeks ber-`ORDER BY ... LIMIT` per cabang untuk pengguna berlingkup perusahaan (jalur admin `view_all_companies` tetap), mendeduplikasi tautan yang cocok di kedua sisi dan menjaga total/halaman tetap eksak. Benchmark pada 15 ribu tautan menunjukkan pembacaan hingga `15,7×` lebih cepat (mis. `18,66` → `1,19` ms pada perusahaan bawaan tanpa filter cabang).
+
+### Tests
+
+- `4` spec E2E smoke baru (`purchase-rfqs`, `demand-forecast`, `management-performance-measures`, `dashboard-layout`), sehingga spec aktif CI menjadi `361` (`363` total). Integration test lintas modul 2026→2027 `Wave1To5GoLiveIntegrationTest` (`242` assertion) dan regresi `UNION`/isolasi cabang-perusahaan pada `IntercompanyAutoDocTest` ditambahkan.
+
 ## [3.10.1] - 2027-01-02
 
 Rilis patch `v3.10.1` memuat `4` PR sejak `v3.10.0`: refresh manifest 7 shard E2E ([#2328](https://github.com/gmedia/erp/pull/2328)), hardening sisa audit Wave 5 ([#2330](https://github.com/gmedia/erp/pull/2330)), smoke E2E Wave 2–4 beserta dua perbaikan UI `blanket-agreements` ([#2331](https://github.com/gmedia/erp/pull/2331)), dan cache pengaturan bersama berversi untuk menutup race stale-write 300 detik sekaligus menstabilkan E2E `page-help` ([#2333](https://github.com/gmedia/erp/pull/2333)).
